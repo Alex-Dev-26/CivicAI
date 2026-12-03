@@ -1,10 +1,12 @@
 // The chat window. Messages live only in React state (they disappear on page reload).
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Send, Loader2, FileText, CheckCircle2, ListOrdered, BookOpen } from "lucide-react";
+import { Send, Loader2, FileText, CheckCircle2, ListOrdered, BookOpen, ArrowRight, ShieldCheck } from "lucide-react";
 import { askCivicAI, type CivicAnswer, type ChatTurn } from "@/lib/civic-ai.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { sanitizeCitizenText, sanitizeChatHistory } from "@/lib/privacy";
+import { getLifeEvent, type LifeEventId } from "@/lib/life-events";
 
 type Message =
   | { role: "user"; text: string }
@@ -14,9 +16,11 @@ type Message =
 export function Chat({
   preset,
   onBusyChange,
+  onLifeEvent,
 }: {
   preset: { text: string; id: number } | null;
   onBusyChange?: (busy: boolean) => void;
+  onLifeEvent?: (id: LifeEventId) => void;
 }) {
   const ask = useServerFn(askCivicAI);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -31,17 +35,17 @@ export function Chat({
   }, [loading, onBusyChange]);
 
   async function send(question: string) {
-    question = question.trim();
+    question = sanitizeCitizenText(question.trim());
     if (!question || loading) return;
 
     // Short text history for the AI so follow-up questions make sense.
-    const history: ChatTurn[] = messages.flatMap((m): ChatTurn[] =>
+    const history: ChatTurn[] = sanitizeChatHistory(messages.flatMap((m): ChatTurn[] =>
       m.role === "user"
         ? [{ role: "user", content: m.text }]
         : m.role === "assistant"
           ? [{ role: "assistant", content: m.answer.summary + "\n" + m.answer.explanation }]
           : [],
-    );
+    ));
 
     setMessages((prev) => [...prev, { role: "user", text: question }]);
     setInput("");
@@ -102,7 +106,7 @@ export function Chat({
               {m.text}
             </div>
           ) : (
-            <AnswerCard key={i} answer={m.answer} />
+            <AnswerCard key={i} answer={m.answer} onLifeEvent={onLifeEvent} />
           ),
         )}
         {loading && (
@@ -112,6 +116,8 @@ export function Chat({
         )}
         <div ref={bottomRef} />
       </div>
+
+      {/\b\d{13}\b/.test(input) && <p role="status" className="flex items-center gap-2 px-3 py-2 text-xs text-success"><ShieldCheck className="h-4 w-4 shrink-0" /> ЕМБГ ќе биде заменет со [ЕМБГ_ЗАШТИТЕН].</p>}
 
       <form
         className="flex items-end gap-2 border-t border-border p-3"
@@ -150,7 +156,8 @@ export function Chat({
 }
 
 // One AI answer, split into clear sections.
-function AnswerCard({ answer }: { answer: CivicAnswer }) {
+function AnswerCard({ answer, onLifeEvent }: { answer: CivicAnswer; onLifeEvent: ((id: LifeEventId) => void) | undefined }) {
+  const suggestedEvent = getLifeEvent(answer.suggested_life_event_id);
   return (
     <div className="space-y-4">
       <p className="font-medium">{answer.summary}</p>
@@ -160,6 +167,7 @@ function AnswerCard({ answer }: { answer: CivicAnswer }) {
       <Section icon={FileText} title="Потребни документи" items={answer.required_documents} />
       <Section icon={CheckCircle2} title="Услови" items={answer.eligibility} />
       <Section icon={ListOrdered} title="Чекори" items={answer.steps} ordered />
+      {suggestedEvent && onLifeEvent && <Button variant="outline" onClick={() => onLifeEvent(suggestedEvent.id)} className="h-auto min-h-14 w-full justify-between gap-3 whitespace-normal border-primary/30 bg-accent/20 p-3 text-left"><span><span className="block text-xs text-muted-foreground">{suggestedEvent.title}</span><span className="mt-1 block">Започни воден процес за овој животен настан</span></span><ArrowRight className="shrink-0 text-primary" /></Button>}
       {answer.sources.length > 0 && (
         <div className="rounded-lg bg-muted p-3">
           <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">

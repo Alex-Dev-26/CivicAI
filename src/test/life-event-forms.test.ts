@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { CITIZEN_FIELDS, LIFE_EVENTS, getLifeEvent } from "@/lib/life-events";
+import { buildFormsHtml, prepareLifeEventForms, validateWallet, type CitizenWallet } from "@/lib/life-event-forms";
+
+export function sampleWallet(): CitizenWallet {
+  return { fullName: "Тест Граѓанин", embg: "0101000456789", address: "Тест улица 1", municipality: "Скопје", phone: "+38970123456", childName: "Тест Дете", childBirthDate: "2026-12-01", childBirthPlace: "Скопје", companyName: "Тест ДООЕЛ", companyAddress: "Тест улица 2", activity: "Услуги" };
+}
+
+describe("Life-event catalog", () => {
+  it("contains exactly the three requested event IDs", () => {
+    expect(LIFE_EVENTS.map((event) => event.id)).toEqual(["novorodence", "nov-biznis", "licni-dokumenti"]);
+    expect(getLifeEvent("invented-event")).toBeUndefined();
+  });
+  it("orders the newborn institutions as UVMK, MVR, FZO and social work", () => {
+    expect(getLifeEvent("novorodence")?.ordered_steps.map((step) => step.institution.split(" — ")[0])).toEqual(["УВМК", "МВР", "ФЗО", "МТСП / надлежен Центар за социјална работа"]);
+  });
+  it("includes company registration, tax, health and pension steps", () => {
+    expect(getLifeEvent("nov-biznis")?.ordered_steps.map((step) => step.institution.split(" — ")[0])).toEqual(["ЦРРСМ", "УЈП", "ФЗО", "ПИОМ"]);
+  });
+  it("bundles identity card, passport and driving licence renewals", () => {
+    expect(getLifeEvent("licni-dokumenti")?.ordered_steps.map((step) => step.id)).toEqual(["renew-identity", "renew-passport", "renew-driving"]);
+  });
+});
+
+describe("Local batch forms", () => {
+  it.each(LIFE_EVENTS)("fills every institution's template for $id in one batch, retaining local EMBG", (event) => {
+    const forms = prepareLifeEventForms(event, sampleWallet(), new Date("2026-12-03T12:00:00Z"));
+    expect(forms).toHaveLength(event.id === "licni-dokumenti" ? 3 : 4);
+    expect(forms.map((form) => form.stepId)).toEqual(event.ordered_steps.map((step) => step.id));
+    for (const form of forms) {
+      expect(form.fields.find((field) => field.label === "ЕМБГ")?.value).toBe("0101000456789");
+      expect(form.fields.find((field) => field.label === "Име и презиме")?.value).toBe("Тест Граѓанин");
+      expect(form.requestText.length).toBeGreaterThan(30);
+      expect(form.date).toBe("03.12.2026");
+    }
+    const defined = new Set([...CITIZEN_FIELDS, ...event.fields].map((field) => field.id));
+    for (const step of event.ordered_steps) for (const id of step.form_template.fields) expect(defined.has(id)).toBe(true);
+  });
+  it("blocks empty required fields and rejects an EMBG that is not exactly 13 digits", () => {
+    const event = getLifeEvent("novorodence");
+    if (!event) throw new Error("Missing newborn event");
+    expect(validateWallet(event, { ...sampleWallet(), embg: "123", childName: "" })).toEqual({ embg: "Внесете точно 13 цифри.", childName: "Ова поле е задолжително за подготовката." });
+    expect(() => prepareLifeEventForms(event, {})).toThrow();
+  });
+  it("escapes citizen input in a complete offline HTML bundle", () => {
+    const event = getLifeEvent("nov-biznis");
+    if (!event) throw new Error("Missing business event");
+    const forms = prepareLifeEventForms(event, { ...sampleWallet(), companyName: '<script>alert("x")</script>' });
+    const html = buildFormsHtml(event, forms);
+    expect(html.match(/<article>/g)).toHaveLength(4);
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+    expect(html).toContain("0101000456789");
+  });
+});

@@ -37,3 +37,7 @@ use the editor.
 - Merge lexical and semantic candidates with weighted RRF (10% keyword, 90% semantic, k=10); keep live paraphrase regressions so generic terms cannot displace the correct service.
 - The AI must return JSON matching `ANSWER_SCHEMA`; citations are built server-side from the returned source numbers so links always point to real retrieved documents.
 - Keep curated topic/FAQ starters in `src/lib/topics.ts` and browsing in `src/components/Topics.tsx`; pass selections through the existing Chat preset flow so there is only one question-submission path.
+- Keep life-event definitions and source-linked preparation templates in `src/lib/life-events.ts`; label generated requests as drafts because they do not replace institution-prescribed forms.
+- Keep the citizen wallet, checklist and generated forms only in React state in the always-mounted workspace; closing retains local work, reloading clears it, and no wallet data enters network calls.
+- Use `src/lib/privacy.ts` at chat submission and server validation before retrieval or inference; shared sanitization prevents direct callers from bypassing EMBG masking.
+- Generate previews and offline HTML from the same `PreparedForm` data in `src/lib/life-event-forms.ts`; editing wallet values invalidates old forms to prevent stale personal details.

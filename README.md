@@ -3,6 +3,8 @@
 CivicAI is an AI assistant that helps citizens of North Macedonia understand government services.
 You ask a question in Macedonian ("Што ми треба за пасош?") and get a clear answer split into
 **explanation, required documents, eligibility conditions, practical steps and sources**.
+CivicAI v0.1 adds three **life-event workspaces**: newborn, starting a business and renewing personal
+documents, with local citizen details, institutional checklists and batch printable preparation forms.
 
 This README teaches you how every part works. Read it top to bottom once — it's written for beginners.
 
@@ -54,6 +56,9 @@ Lovable AI Gateway (AI models, no API key needed in code).
 - Choosing a FAQ question closes the dialog and calls `setPreset(...)`, which automatically sends
   the question through the existing chat. Questions are disabled while another answer is pending.
 - The right column renders `<Chat preset={preset} />`.
+- **Животни настани** opens a workspace for one of the three bundled processes. The existing chat
+  stays mounted (but hidden) so returning does not lose the conversation. An AI answer can also
+  suggest a relevant event and show a button that opens the same workspace.
 
 To add a topic, add an object to `TOPICS` in `src/lib/topics.ts`:
 ```ts
@@ -73,7 +78,7 @@ The important function is `send(question)`:
 ```ts
 setMessages((prev) => [...prev, { role: "user", text: question }]); // show the question immediately
 setLoading(true);
-const answer = await ask({ data: { question, history } });         // call the server function
+const answer = await ask({ data: { question: sanitizeCitizenText(question), history: sanitizeChatHistory(history) } });
 setMessages((prev) => [...prev, { role: "assistant", answer }]);    // show the answer
 ```
 `ask` comes from `useServerFn(askCivicAI)`. It looks like a normal function but actually sends the
@@ -84,6 +89,9 @@ request to the server.
 
 `AnswerCard` displays one answer: summary, explanation, then a `Section` for documents, conditions and
 steps (empty sections are hidden), and finally the **Sources** box with links.
+If `suggested_life_event_id` is one of the three catalog IDs, it also offers the guided process.
+The question is sanitized before being displayed or transmitted: every 13-digit EMBG becomes
+`[ЕМБГ_ЗАШТИТЕН]`. The server repeats this check so direct callers cannot bypass it.
 
 > Messages are **not saved** — reloading the page clears the chat. This keeps v1 simple.
 
@@ -149,6 +157,8 @@ export const askCivicAI = createServerFn({ method: "POST" })
 
 **A. Validation** — rejects empty questions or questions over 1000 characters and keeps only the
 last 6 conversation turns. Never trust data that comes from the browser.
+`validateCivicInput()` also masks EMBG in both the question and history before any embedding,
+database search or answer-model call. `searchDocuments()` repeats masking for direct helper callers.
 
 **B. The handler** does four steps:
 1. **Retrieve** — `searchDocuments(question)` embeds the question and finds the 6 best-matching documents.
@@ -236,9 +246,11 @@ const response = await generateChatCompletion({
 - **`ANSWER_SCHEMA`** (JSON Schema) forces the AI to reply in exactly this shape:
   ```json
   { "summary": "...", "explanation": "...", "required_documents": ["..."],
-    "eligibility": ["..."], "steps": ["..."], "source_numbers": [1] }
+    "eligibility": ["..."], "steps": ["..."], "source_numbers": [1],
+    "suggested_life_event_id": "novorodence" }
   ```
-  Because the shape is guaranteed, the frontend can display neat sections without guessing.
+  `suggested_life_event_id` is nullable: `novorodence`, `nov-biznis`, `licni-dokumenti`, or `null`.
+  It is navigation, not proof of eligibility. The server only accepts a known catalog ID.
 
 **API keys:** the `@lovable.dev/ai-gateway` package reads `LOVABLE_API_KEY` from the server
 environment automatically. It's managed by Lovable and never appears in code or the browser.
@@ -340,10 +352,14 @@ src/
   components/
     Chat.tsx                Chat window, answer cards, sources box
     Topics.tsx              Draggable topic batches, all-topic dialog and FAQ selection
+    LifeEventWorkspace.tsx  Life-event selector, local wallet, checklist and request previews
     ui/                     Ready-made UI pieces (Button, Textarea, …)
   lib/
     civic-ai.functions.ts   ⭐ Backend: retrieval + AI call + citations
     topics.ts               Catalog-aligned category and FAQ starters
+    life-events.ts          Three life events, step facts, sources and preparation templates
+    life-event-forms.ts      Local validation, batch generation and safe offline HTML
+    privacy.ts              Shared EMBG text/history sanitizer
   integrations/supabase/    Auto-generated database client & types (don't edit)
   generated/ai-gateway/     Auto-generated AI model types (don't edit)
   styles.css                Colors, fonts, design tokens
@@ -373,3 +389,87 @@ AGENTS.md                   Short technical rules for the project
 - **Reciprocal rank fusion** — merging result lists by position, avoiding incompatible score scales.
 - **JSON Schema** — a description of the exact JSON shape we want back.
 - **RLS (Row Level Security)** — database rules for who can read/write which rows.
+
+---
+
+## 10. v0.1 life-event workspace, privacy and batch forms
+
+### The catalog
+`src/lib/life-events.ts` defines exactly three events:
+- `novorodence`: УВМК → МВР → ФЗО → the competent social-work centre (МТСП context).
+- `nov-biznis`: ЦРРСМ → УЈП → ФЗО → ПИОМ. The initial preparation template is for **ДООЕЛ**.
+- `licni-dokumenti`: regular renewal of the identity card, passport and driving licence at МВР.
+
+Every ordered step contains the institution, supported document list, fee/deadline information,
+context/conditions, source link and a `form_template` with exact **local template field IDs** and
+request text. The templates are not replicas of legally prescribed institutional forms. Numeric
+portal facts are drawn from the reviewed 24 November 2026 excerpts; changing facts must be checked
+with the institution. Unknown fees, deadlines and document lists are marked as unconfirmed.
+An empty required-document list means **unknown**, not “no documents needed”.
+
+Additional official references used for the workflow:
+- [ЦРРСМ integrated registration](https://www.crm.com.mk/mk/uslugi/izvrsham-upis-ili-zavrsham-obvrska/osnovaj-nov-subjekt/samostojna-registratsija-na-subjekt): tax registration is integrated with entity registration; the УЈП step first checks the result, not a duplicate filing.
+- [ФЗО insurance status](https://fzo.org.mk/utvrduvane-steknuvane-na-svojstvo-na-osigureno-lice): ЗО-1 and supporting documents depend on the insurance basis.
+- [Official ЗО-1](https://fzo.org.mk/WBStorage/Files/ZO-1%20Elektronski%20Obrazec.pdf): the generated preparation request does not replace it.
+
+This is a practical preparation order, not an assertion that every citizen must submit a separate
+form at every institution. Conditional steps (aid eligibility, insurance basis, integrated registration)
+are explained in the checklist. No forms are submitted automatically.
+
+### State and privacy: two separate paths
+```text
+Chat text → client sanitizer → askCivicAI validator → sanitizer → existing hybrid RAG → answer
+
+Wallet inputs → React state → local validation + citizen confirmation → PreparedForm[]
+                                                               → previews / print / HTML download
+```
+`LifeEventSelector` and `LifeEventWorkspace` are in `src/components/LifeEventWorkspace.tsx`.
+Buttons use a soft `--interaction` highlight instead of yellow on hover; the existing sun-yellow
+accent remains for static visual accents.
+The workspace is always mounted; when inactive it renders nothing. Wallet details, completed step IDs,
+confirmation and generated forms are held only in `useState`. Closing and reopening retains local
+work. **Reloading or closing the page discards it.** There is no localStorage, sessionStorage, Postgres
+write or AI call for citizen wallet data. The **Избриши податоци** button clears wallet values,
+checklist progress, generated previews and confirmation together. It cannot delete copies already
+downloaded or printed by the citizen.
+
+`src/lib/privacy.ts` uses `/\b\d{13}\b/g` to replace every matching EMBG with
+`[ЕМБГ_ЗАШТИТЕН]`. It runs in the browser and again at the server boundary before search and AI.
+History is sanitized too, including assistant turns. The shield badge describes this narrow protection:
+**it is not a universal personal-data anonymizer**. Names, addresses or phone numbers manually typed
+in chat are not detected by this rule. The wallet is safer because none of its values are sent to AI
+at all. The original EMBG remains only locally available for the citizen's form package.
+
+### Batch preparation
+1. Enter the five basic details and the fields for the selected event.
+2. Confirm that you reviewed the values. This is not official identity verification or eligibility approval.
+3. Press **Пополни ги сите обрасци одеднаш**. Local validation requires the selected template's
+   necessary fields, an exactly 13-digit EMBG and a plausible phone/date format. A child's EMBG,
+   business tax ID or previous document numbers can be left empty if not yet available.
+4. `prepareLifeEventForms()` maps the wallet into **all** steps at once (4, 4 or 3 forms), with the
+   institution, citizen fields, request text, preparation date and source URL. Optional missing fields
+   are visibly marked, not invented. The citizen checks these before using official forms.
+5. Previews display that same `PreparedForm[]`. Editing any wallet field clears old generated forms
+   and resets confirmation, so stale personal details cannot be printed accidentally.
+6. **Печати / PDF** calls `window.print()`. Choose “Save as PDF” in the browser print dialog.
+   `@media print` in `src/styles.css` hides the app controls, wallet and checklist and puts each request
+   on its own A4 page. It does not create or upload a PDF on the server.
+7. **Преземи пакет (HTML)** creates one offline HTML file for all requests. `buildFormsHtml()` escapes
+   all citizen text so it cannot inject scripts into the exported document. The file has no scripts,
+   remote resources or model calls. It contains personal data: save/share it carefully.
+
+### Tests and beginner modification guide
+```sh
+bunx vitest run src/test/privacy.test.ts src/test/life-event-forms.test.ts src/test/life-event-workspace.test.tsx
+```
+- Privacy tests assert exact masking in chat history, direct server validation, embedding input and RPC query.
+- Catalog/form tests assert the three event IDs, institution order, all-form generation, local EMBG
+  retention, required-field validation and HTML escaping.
+- Workspace tests assert clear-data resets and confirmation invalidation on edits.
+- Existing retrieval, routing and FAQ tests remain unchanged and should continue passing.
+
+To change a template, edit `fields` and `request_text` in `life-events.ts`, then run the form tests.
+Field IDs must exist in `CITIZEN_FIELDS` or that event's `fields`. If official blank templates become
+available, verify their exact fields and legal text before replacing the preparation templates;
+never imply an unverified draft is an institution-issued form. No camera, OCR, microphone, ASR or
+TTS features or placeholder controls are included in v0.1.

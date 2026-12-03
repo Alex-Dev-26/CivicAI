@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Landmark } from "lucide-react";
 import { Chat } from "@/components/Chat";
 import { Topics } from "@/components/Topics";
+import { LifeEventSelector, LifeEventWorkspace } from "@/components/LifeEventWorkspace";
+import { getLifeEvent, type LifeEventId } from "@/lib/life-events";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,17 +31,18 @@ function Index() {
   // When a topic is clicked we pass its question to <Chat />. The counter makes repeated clicks work.
   const [preset, setPreset] = useState<{ text: string; id: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lifeEventId, setLifeEventId] = useState<LifeEventId | null>(null);
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-border">
+      <header className="site-header border-b border-border">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-6 py-4">
           <Landmark className="h-6 w-6 text-primary" />
           <span className="font-serif text-xl font-bold">CivicAI</span>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-10 px-6 py-10 lg:grid-cols-[1fr_1.4fr]">
+      <main className={`home-content mx-auto max-w-6xl gap-10 px-6 py-10 lg:grid-cols-[1fr_1.4fr] ${lifeEventId ? "hidden" : "grid"}`}>
         <section className="min-w-0">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
             Државни услуги, објаснети
@@ -59,14 +62,16 @@ function Index() {
               setPreset((previous) => ({ text, id: (previous?.id ?? 0) + 1 }));
             }}
           />
+          <LifeEventSelector onSelect={setLifeEventId} />
           <p className="mt-6 text-xs text-muted-foreground">
             CivicAI е помошна алатка. За конечни информации секогаш проверете кај надлежната
             институција.
           </p>
         </section>
 
-        <Chat preset={preset} onBusyChange={setBusy} />
+        <Chat preset={preset} onBusyChange={setBusy} onLifeEvent={setLifeEventId} />
       </main>
+      <LifeEventWorkspace event={getLifeEvent(lifeEventId)} onClose={() => setLifeEventId(null)} />
     </div>
   );
 }

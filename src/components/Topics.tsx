@@ -80,7 +80,7 @@ export function Topics({
                     key={topic.id}
                     variant="outline"
                     onClick={() => showTopic(topic)}
-                    className="h-auto min-h-36 min-w-0 flex-col items-start justify-start gap-2 whitespace-normal rounded-lg bg-card p-4 text-left shadow-none hover:border-primary hover:bg-muted"
+                    className="h-auto min-h-36 min-w-0 flex-col items-start justify-start gap-2 whitespace-normal rounded-lg bg-card p-4 text-left shadow-none hover:border-primary/30 hover:bg-interaction"
                   >
                     <topic.icon className="text-primary" />
                     <span className="break-words font-semibold">{topic.name}</span>

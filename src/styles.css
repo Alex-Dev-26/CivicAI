@@ -59,6 +59,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
+  --color-success: var(--success);
+  --color-interaction: var(--interaction);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -95,6 +97,8 @@
   --border: oklch(0.88 0.02 80);
   --input: oklch(0.88 0.02 80);
   --ring: oklch(0.48 0.17 28);
+  --success: oklch(0.43 0.1 150);
+  --interaction: oklch(0.955 0.012 28);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -130,6 +134,8 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.551 0.027 264.364);
+  --success: oklch(0.78 0.12 150);
+  --interaction: oklch(0.29 0.025 28);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -143,6 +149,26 @@
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.551 0.027 264.364);
+}
+
+@media print {
+  @page { size: A4; margin: 18mm; }
+  body:has(.life-event-workspace) { background: var(--card); color: var(--foreground); }
+  body:has(.life-event-workspace) .site-header,
+  body:has(.life-event-workspace) .home-content,
+  .life-event-workspace .workspace-controls,
+  .life-event-workspace .workspace-grid { display: none !important; }
+  .life-event-workspace { max-width: none; padding: 0; margin: 0; }
+  .life-event-workspace .form-previews { border: 0; padding: 0; margin: 0; }
+  .life-event-workspace .form-previews > div:last-child { display: block; }
+  .prepared-form { border: 0; border-radius: 0; padding: 0; max-width: none; break-after: page; }
+  .prepared-form:last-child { break-after: auto; }
+  .prepared-form dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prepared-form a { text-decoration: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .life-event-workspace * { transition: none !important; }
 }
 
 @layer base {
