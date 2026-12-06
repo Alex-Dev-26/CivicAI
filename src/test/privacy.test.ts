@@ -1,10 +1,24 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMBG_MASK, sanitizeChatHistory, sanitizeCitizenText } from "@/lib/privacy";
 
-const calls = vi.hoisted(() => ({ embed: vi.fn(), rpc: vi.fn() }));
-vi.mock("@lovable.dev/ai-gateway", () => ({ generateEmbeddings: calls.embed, generateChatCompletion: vi.fn(), GatewayError: class extends Error {} }));
+const calls = vi.hoisted(() => ({ embed: vi.fn(), chat: vi.fn(), rpc: vi.fn() }));
+vi.mock("openai", () => ({
+  default: class {
+    embeddings = { create: calls.embed };
+    chat = { completions: { create: calls.chat } };
+  },
+  APIError: class extends Error {},
+}));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc: calls.rpc }) }));
-import { searchDocuments, validateCivicInput } from "@/lib/civic-ai.functions";
+import { EMBED_MODEL, searchDocuments, validateCivicInput } from "@/lib/civic-ai.functions";
+
+beforeEach(() => {
+  vi.stubEnv("LLM_API_KEY", "test-key");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("EMBG privacy boundary", () => {
   it("masks every 13-digit EMBG while leaving other text intact", () => {
@@ -29,7 +43,10 @@ describe("EMBG privacy boundary", () => {
     calls.embed.mockResolvedValue({ data: [{ index: 0, embedding: Array(768).fill(0.1) }] });
     calls.rpc.mockResolvedValue({ data: [], error: null });
     await searchDocuments("Осигурување 0101000456789");
-    expect(calls.embed).toHaveBeenCalledWith({ model: "google/gemini-embedding-2", input: `Осигурување ${EMBG_MASK}`, dimensions: 768 });
+    expect(calls.embed).toHaveBeenCalledWith(
+      { model: EMBED_MODEL, input: `Осигурување ${EMBG_MASK}`, dimensions: 768 },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(calls.rpc).toHaveBeenCalledWith("hybrid_search_documents", expect.objectContaining({ query: `Осигурување ${EMBG_MASK}` }));
   });
 

@@ -1,14 +1,26 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import catalog from "../../data/services.json";
 
-const mocks = vi.hoisted(() => ({ embed: vi.fn(), rpc: vi.fn() }));
-vi.mock("@lovable.dev/ai-gateway", () => ({ generateEmbeddings: mocks.embed, generateChatCompletion: vi.fn(), GatewayError: class extends Error {} }));
+const mocks = vi.hoisted(() => ({ embed: vi.fn(), chat: vi.fn(), rpc: vi.fn() }));
+vi.mock("openai", () => ({
+  default: class {
+    embeddings = { create: mocks.embed };
+    chat = { completions: { create: mocks.chat } };
+  },
+  APIError: class extends Error {},
+}));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc: mocks.rpc }) }));
-import { embedTexts, searchDocuments } from "../lib/civic-ai.functions";
+import { EMBED_MODEL, embedTexts, parseLLMJson, searchDocuments } from "../lib/civic-ai.functions";
 
 beforeEach(() => {
+  vi.stubEnv("LLM_API_KEY", "test-key");
   mocks.embed.mockReset();
   mocks.rpc.mockReset().mockResolvedValue({ data: [{ title: "Имотен лист" }], error: null });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("Official service catalog", () => {
@@ -27,11 +39,22 @@ describe("Official service catalog", () => {
 
 describe("Hybrid retrieval", () => {
   it("passes a real-shaped semantic vector and the question to hybrid search", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
     const embedding = Array.from({ length: 768 }, (_, i) => (i + 1) / 768);
     mocks.embed.mockResolvedValue({ data: [{ index: 0, embedding }] });
     await searchDocuments("Кој е сопственик на станот?");
-    expect(mocks.embed).toHaveBeenCalledWith({ model: "google/gemini-embedding-2", input: "Кој е сопственик на станот?", dimensions: 768 });
+    expect(mocks.embed).toHaveBeenCalledWith(
+      { model: EMBED_MODEL, input: "Кој е сопственик на станот?", dimensions: 768 },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(timeout).toHaveBeenCalledWith(1200);
     expect(mocks.rpc).toHaveBeenCalledWith("hybrid_search_documents", { query: "Кој е сопственик на станот?", query_embedding: JSON.stringify(embedding), match_count: 6 });
+  });
+
+  it("parses JSON wrapped in a language-tagged markdown fence", () => {
+    expect(parseLLMJson<{ summary: string }>('```json\n{"summary":"Одговор"}\n```')).toEqual({
+      summary: "Одговор",
+    });
   });
 
   it("falls back to keyword-only retrieval on an embedding outage", async () => {
@@ -48,5 +71,22 @@ describe("Hybrid retrieval", () => {
     const second = Array.from({ length: 768 }, () => 0.2);
     mocks.embed.mockResolvedValueOnce({ data: [{ index: 1, embedding: second }, { index: 0, embedding: first }] });
     expect(await embedTexts(["пасош", "имот"])).toEqual([first, second]);
+  });
+
+  it("caches repeated text and evicts entries after 200 unique embeddings", async () => {
+    const texts = Array.from({ length: 201 }, (_, i) => `embedding cache test ${i}`);
+    const embedding = Array.from({ length: 768 }, () => 0.3);
+    mocks.embed.mockImplementation(async (request: { input: string | string[] }) => {
+      const inputs = typeof request.input === "string" ? [request.input] : request.input;
+      return { data: inputs.map((_, index) => ({ index, embedding })) };
+    });
+
+    await embedTexts(texts.slice(0, 200));
+    await embedTexts(texts[0]!);
+    expect(mocks.embed).toHaveBeenCalledTimes(1);
+
+    await embedTexts(texts.slice(200));
+    await embedTexts(texts[0]!);
+    expect(mocks.embed).toHaveBeenCalledTimes(3);
   });
 });

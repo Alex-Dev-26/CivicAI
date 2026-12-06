@@ -22,7 +22,7 @@ CivicAI has three parts:
  │              │                │                    │     docs
  │              │                │                    │  4. question + docs  ┌──────────┐
  │              │                │                    │ ───────────────────► │ AI model │
- │              │ ◄───────────── │                    │ ◄─────────────────── │ (gateway)│
+ │              │ ◄───────────── │                    │ ◄─────────────────── │ (LLM API)│
  └──────────────┘ 6. answer JSON └────────────────────┘ 5. structured answer └──────────┘
 ```
 
@@ -31,15 +31,15 @@ CivicAI has three parts:
 | Frontend | React page the user sees | `src/routes/index.tsx`, `src/components/Chat.tsx` |
 | Backend | One **server function** that runs on the server, never in the browser | `src/lib/civic-ai.functions.ts` |
 | Database | Postgres (Lovable Cloud) with official services and hybrid search | `drizzle/migrations/` |
-| AI model | `google/gemini-3.8-flash`, called through the Lovable AI Gateway | used inside `civic-ai.functions.ts` |
-| Embedding model | `google/gemini-embedding-2`, 768 dimensions | `embedTexts()` in the same backend file |
+| AI model | `gemini-3.8-flash`, called through the OpenAI-compatible API | used inside `civic-ai.functions.ts` |
+| Embedding model | `gemini-embedding-2`, 768 dimensions | `embedTexts()` in the same backend file |
 
 **Why a server function?** The AI key and the database logic must stay secret. Code in a server
 function runs only on the server, so the browser never sees the key. The browser just "calls" the
 function like a normal JavaScript function, and TanStack Start sends an HTTP request behind the scenes.
 
-**Tech stack:** TanStack Start (React framework), Tailwind CSS (styling), Lovable Cloud (database),
-Lovable AI Gateway (AI models, no API key needed in code).
+**Tech stack:** TanStack Start (React framework), Tailwind CSS (styling), Supabase (database),
+the official OpenAI SDK configured for an OpenAI-compatible model API.
 
 ---
 
@@ -215,8 +215,8 @@ through a trigger; review and re-index it rather than keeping stale vectors.
 
 The call (simplified):
 ```ts
-const response = await generateChatCompletion({
-  model: "google/gemini-3.8-flash",
+const response = await getLLMClient().chat.completions.create({
+  model: RESEARCH_MODEL,
   messages: [
     { role: "system", content: SYSTEM_PROMPT },        // the rules
     ...history,
@@ -252,8 +252,9 @@ const response = await generateChatCompletion({
   `suggested_life_event_id` is nullable: `novorodence`, `nov-biznis`, `licni-dokumenti`, or `null`.
   It is navigation, not proof of eligibility. The server only accepts a known catalog ID.
 
-**API keys:** the `@lovable.dev/ai-gateway` package reads `LOVABLE_API_KEY` from the server
-environment automatically. It's managed by Lovable and never appears in code or the browser.
+**API configuration:** set `LLM_API_KEY` on the server. `LLM_BASE_URL`, `RESEARCH_MODEL`,
+`VERIFY_MODEL` and `EMBED_MODEL` can be overridden in the environment; defaults are listed in
+[`.env.example`](./.env.example). Keep the key server-side and never expose it to the browser.
 
 **Errors:** if the AI fails (rate limit, no credits, network), the function throws a friendly
 Macedonian error message, which the chat shows in a red box.

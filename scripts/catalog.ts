@@ -1,6 +1,6 @@
 // Offline maintenance only. Run with bun; never expose this as a public server function.
 import { readFile, writeFile } from "node:fs/promises";
-import { embedTexts } from "../src/lib/civic-ai.functions";
+import { EMBED_MODEL, embedTexts } from "../src/lib/civic-ai.functions";
 
 type CatalogDocument = {
   title: string;
@@ -22,7 +22,7 @@ for (let offset = 0; offset < documents.length; offset += 5) {
   for (const [i, document] of batch.entries()) {
     const embedding = vectors[i];
     if (!embedding) throw new Error("Missing catalog embedding");
-    indexed.push({ ...document, embedding, embedding_model: "google/gemini-embedding-2" });
+    indexed.push({ ...document, embedding, embedding_model: EMBED_MODEL });
   }
   console.log(`Indexed ${indexed.length}/${documents.length} services`);
 }
