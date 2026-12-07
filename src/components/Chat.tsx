@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { sanitizeCitizenText, sanitizeChatHistory } from "@/lib/privacy";
 import { getLifeEvent, type LifeEventId } from "@/lib/life-events";
+import { MultimodalControls } from "@/components/MultimodalControls";
 
 type Message =
   | { role: "user"; text: string }
@@ -25,6 +26,7 @@ export function Chat({
   const ask = useServerFn(askCivicAI);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [multimodalError, setMultimodalError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -118,6 +120,11 @@ export function Chat({
       </div>
 
       {/\b\d{13}\b/.test(input) && <p role="status" className="flex items-center gap-2 px-3 py-2 text-xs text-success"><ShieldCheck className="h-4 w-4 shrink-0" /> ЕМБГ ќе биде заменет со [ЕМБГ_ЗАШТИТЕН].</p>}
+      {multimodalError && (
+        <p role="alert" className="px-3 py-1.5 text-xs text-destructive">
+          {multimodalError}
+        </p>
+      )}
 
       <form
         className="flex items-end gap-2 border-t border-border p-3"
@@ -126,6 +133,14 @@ export function Chat({
           void send(input);
         }}
       >
+        <MultimodalControls
+          disabled={loading}
+          onError={setMultimodalError}
+          onTextRecognized={(recognized) => {
+            setInput((prev) => (prev.trim() ? `${prev.trim()} ${recognized}` : recognized));
+            inputRef.current?.focus();
+          }}
+        />
         <Textarea
           ref={inputRef}
           autoFocus
