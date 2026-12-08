@@ -1,20 +1,44 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import catalog from "../../data/services.json";
 
-const mocks = vi.hoisted(() => ({ embed: vi.fn(), chat: vi.fn(), rpc: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  embed: vi.fn(),
+  chat: vi.fn(),
+  rpc: vi.fn(),
+  MockAPIError: class extends Error {
+    status: number;
+    constructor(status: number, message = "API error") {
+      super(message);
+      this.status = status;
+    }
+  },
+}));
 vi.mock("openai", () => ({
   default: class {
     embeddings = { create: mocks.embed };
     chat = { completions: { create: mocks.chat } };
   },
-  APIError: class extends Error {},
+  APIError: mocks.MockAPIError,
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc: mocks.rpc }) }));
-import { EMBED_MODEL, embedTexts, parseLLMJson, searchDocuments } from "../lib/civic-ai.functions";
+import {
+  EMBED_MODEL,
+  FALLBACK_MODEL,
+  RESEARCH_MODEL,
+  VERIFY_MODEL,
+  createDraftCompletion,
+  embedTexts,
+  getVerificationReasons,
+  parseLLMJson,
+  searchDocuments,
+  verifyDraftAnswer,
+  type DraftAnswer,
+} from "../lib/civic-ai.functions";
 
 beforeEach(() => {
   vi.stubEnv("LLM_API_KEY", "test-key");
   mocks.embed.mockReset();
+  mocks.chat.mockReset();
   mocks.rpc.mockReset().mockResolvedValue({ data: [{ title: "Имотен лист" }], error: null });
 });
 
@@ -73,6 +97,18 @@ describe("Hybrid retrieval", () => {
     expect(await embedTexts(["пасош", "имот"])).toEqual([first, second]);
   });
 
+  it("handles Google proto3 responses where index: 0 is omitted", async () => {
+    const first = Array.from({ length: 768 }, () => 0.4);
+    const second = Array.from({ length: 768 }, () => 0.5);
+    mocks.embed.mockResolvedValueOnce({ data: [{ embedding: first }] });
+    expect(await embedTexts("proto3-single")).toEqual([first]);
+
+    mocks.embed.mockResolvedValueOnce({
+      data: [{ index: 1, embedding: second }, { embedding: first }],
+    });
+    expect(await embedTexts(["proto3-batch-0", "proto3-batch-1"])).toEqual([first, second]);
+  });
+
   it("caches repeated text and evicts entries after 200 unique embeddings", async () => {
     const texts = Array.from({ length: 201 }, (_, i) => `embedding cache test ${i}`);
     const embedding = Array.from({ length: 768 }, () => 0.3);
@@ -88,5 +124,125 @@ describe("Hybrid retrieval", () => {
     await embedTexts(texts.slice(200));
     await embedTexts(texts[0]!);
     expect(mocks.embed).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("Conditional Audit-Only RVF", () => {
+  const cleanDraft: DraftAnswer = {
+    summary: "Имотен лист може да се извади електронски или на шалтер.",
+    explanation: "Услугата ја обезбедува Агенцијата за катастар на недвижности.",
+    required_documents: ["Барање за имотен лист"],
+    eligibility: [],
+    steps: ["Поднесете барање преку порталот или на шалтер."],
+    source_numbers: [1],
+    suggested_life_event_id: null,
+  };
+
+  it("uses fast_path (no verification reasons) for strong semantic matches without risky claims", () => {
+    expect(getVerificationReasons([{ rank: 0.088 }], cleanDraft)).toEqual([]);
+    expect(getVerificationReasons([{ rank: 0.0091 }], cleanDraft, false)).toEqual([]);
+  });
+
+  it("triggers verification on weak retrieval, numeric claims, uncited requirements, and life events", () => {
+    expect(getVerificationReasons([{ rank: 0.009 }], cleanDraft)).toContain("weak_retrieval");
+    expect(getVerificationReasons([{ rank: 0.005 }], cleanDraft, false)).toContain("weak_retrieval");
+    expect(getVerificationReasons([], cleanDraft)).toContain("weak_retrieval");
+
+    expect(
+      getVerificationReasons([{ rank: 0.09 }], {
+        ...cleanDraft,
+        explanation: "Таксата изнесува 310 ден. и рокот е 15 дена.",
+      }),
+    ).toContain("numeric_claims");
+
+    expect(
+      getVerificationReasons([{ rank: 0.09 }], {
+        ...cleanDraft,
+        source_numbers: [],
+      }),
+    ).toContain("uncited_requirements");
+
+    expect(
+      getVerificationReasons([{ rank: 0.09 }], {
+        ...cleanDraft,
+        suggested_life_event_id: "nov-biznis",
+      }),
+    ).toContain("life_event");
+  });
+
+  it("keeps Pass 1 untouched when VERIFY_MODEL confirms the draft is grounded", async () => {
+    mocks.chat.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify({ grounded: true, issues: [], corrected: null }) } }],
+    });
+
+    const result = await verifyDraftAnswer({
+      question: "Колку чини лична карта?",
+      sourcesText: "[1] Лична карта (МВР)\nТакса 310 ден.",
+      draft: cleanDraft,
+      reasons: ["numeric_claims"],
+    });
+
+    expect(mocks.chat).toHaveBeenCalledWith(
+      expect.objectContaining({ model: VERIFY_MODEL }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(result).toEqual({ draft: cleanDraft, status: "verified", issues: [] });
+  });
+
+  it("applies the corrected draft and reports issues when VERIFY_MODEL catches an unsupported claim", async () => {
+    const fixedDraft: DraftAnswer = {
+      ...cleanDraft,
+      explanation: "Таксата е 310 ден. според официјалниот извор.",
+    };
+    mocks.chat.mockResolvedValueOnce({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              grounded: false,
+              issues: ["Отстранета е непотврдена такса од 900 ден."],
+              corrected: fixedDraft,
+            }),
+          },
+        },
+      ],
+    });
+
+    const result = await verifyDraftAnswer({
+      question: "Колку чини лична карта?",
+      sourcesText: "[1] Лична карта (МВР)\nТакса 310 ден.",
+      draft: { ...cleanDraft, explanation: "Таксата е 900 ден." },
+      reasons: ["numeric_claims"],
+    });
+
+    expect(result).toEqual({
+      draft: fixedDraft,
+      status: "corrected",
+      issues: ["Отстранета е непотврдена такса од 900 ден."],
+    });
+  });
+
+  it("falls back to FALLBACK_MODEL on 503 high demand without retrying the overloaded model", async () => {
+    mocks.chat
+      .mockRejectedValueOnce(new mocks.MockAPIError(503, "High demand"))
+      .mockResolvedValueOnce({ choices: [{ message: { content: '{"summary":"OK"}' } }] });
+
+    const res = await createDraftCompletion([{ role: "user", content: "Тест" }]);
+    expect(res.choices[0]?.message.content).toBe('{"summary":"OK"}');
+    expect(mocks.chat).toHaveBeenCalledTimes(2);
+    expect(mocks.chat).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        model: RESEARCH_MODEL,
+        extra_body: { google: { thinking_config: { thinking_level: "low" } } },
+      }),
+    );
+    expect(mocks.chat).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        model: FALLBACK_MODEL,
+        extra_body: { google: { thinking_config: { thinking_level: "low" } } },
+      }),
+    );
   });
 });

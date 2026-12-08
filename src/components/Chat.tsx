@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { sanitizeCitizenText, sanitizeChatHistory } from "@/lib/privacy";
 import { getLifeEvent, type LifeEventId } from "@/lib/life-events";
+import { VerificationBadge } from "@/components/VerificationBadge";
 
 type Message =
   | { role: "user"; text: string }
@@ -160,6 +161,10 @@ function AnswerCard({ answer, onLifeEvent }: { answer: CivicAnswer; onLifeEvent:
   const suggestedEvent = getLifeEvent(answer.suggested_life_event_id);
   return (
     <div className="space-y-4">
+      <VerificationBadge
+        status={answer.verification_status}
+        issues={answer.verification_issues}
+      />
       <p className="font-medium">{answer.summary}</p>
       {answer.explanation && (
         <p className="text-sm leading-relaxed text-foreground/85">{answer.explanation}</p>
