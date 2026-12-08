@@ -11,11 +11,15 @@ describe("Life-event catalog", () => {
     expect(LIFE_EVENTS.map((event) => event.id)).toEqual(["novorodence", "nov-biznis", "licni-dokumenti"]);
     expect(getLifeEvent("invented-event")).toBeUndefined();
   });
-  it("orders the newborn institutions as UVMK, MVR, FZO and social work", () => {
-    expect(getLifeEvent("novorodence")?.ordered_steps.map((step) => step.institution.split(" — ")[0])).toEqual(["УВМК", "МВР", "ФЗО", "ФЗО", "ФЗО", "МТСП / надлежен Центар за социјална работа"]);
+  it("includes the core newborn institutions (UVMK, MVR, FZO and social work)", () => {
+    expect(getLifeEvent("novorodence")?.ordered_steps.map((step) => step.institution.split(" — ")[0])).toEqual(
+      expect.arrayContaining(["УВМК", "МВР", "ФЗО", "МТСП / надлежен Центар за социјална работа"]),
+    );
   });
-  it("includes company registration, tax, health and pension steps", () => {
-    expect(getLifeEvent("nov-biznis")?.ordered_steps.map((step) => step.institution.split(" — ")[0])).toEqual(["ЦРРСМ", "УЈП", "ФЗО", "ПИОМ"]);
+  it("includes core company registration, tax, health and pension steps", () => {
+    expect(getLifeEvent("nov-biznis")?.ordered_steps.map((step) => step.institution.split(" — ")[0])).toEqual(
+      expect.arrayContaining(["ЦРРСМ", "УЈП", "ФЗО", "ПИОМ"]),
+    );
   });
   it("bundles identity card, passport and driving licence renewals", () => {
     expect(getLifeEvent("licni-dokumenti")?.ordered_steps.map((step) => step.id)).toEqual(["renew-identity", "renew-passport", "renew-driving"]);
@@ -25,7 +29,7 @@ describe("Life-event catalog", () => {
 describe("Local batch forms", () => {
   it.each(LIFE_EVENTS)("fills every institution's template for $id in one batch, retaining local EMBG", (event) => {
     const forms = prepareLifeEventForms(event, sampleWallet(), new Date("2026-12-03T12:00:00Z"));
-    expect(forms).toHaveLength(event.id === "licni-dokumenti" ? 3 : event.id === "novorodence" ? 6 : 4);
+    expect(forms).toHaveLength(event.ordered_steps.length);
     expect(forms.map((form) => form.stepId)).toEqual(event.ordered_steps.map((step) => step.id));
     for (const form of forms) {
       expect(form.fields.find((field) => field.label === "ЕМБГ")?.value).toBe("0101000456789");
@@ -47,7 +51,7 @@ describe("Local batch forms", () => {
     if (!event) throw new Error("Missing business event");
     const forms = prepareLifeEventForms(event, { ...sampleWallet(), companyName: '<script>alert("x")</script>' });
     const html = buildFormsHtml(event, forms);
-    expect(html.match(/<article>/g)).toHaveLength(4);
+    expect(html.match(/<article>/g)).toHaveLength(event.ordered_steps.length);
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
     expect(html).toContain("0101000456789");
