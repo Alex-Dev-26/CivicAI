@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMBG_MASK, sanitizeChatHistory, sanitizeCitizenText } from "@/lib/privacy";
+import {
+  ACCOUNT_MASK, EMAIL_MASK, EMBG_MASK, PHONE_MASK,
+  detectPersonalData, findInvalidEmbgs, isValidEmbg, sanitizeChatHistory, sanitizeCitizenText,
+} from "@/lib/privacy";
 
 const calls = vi.hoisted(() => ({ embed: vi.fn(), chat: vi.fn(), rpc: vi.fn() }));
 vi.mock("openai", () => ({
@@ -54,5 +57,61 @@ describe("EMBG privacy boundary", () => {
     const input = validateCivicInput({ question: "Помош", history: [{ role: "user", content: "а".repeat(1995) + " 0101000456789" }] });
     expect(input.history[0]?.content).not.toContain("0101");
     expect(input.history[0]?.content.length).toBe(2000);
+  });
+});
+// All numbers below are fake test data (checksum-valid where needed), not real people.
+describe("Zero-PII shield: other personal data", () => {
+  it("masks an ЕМБГ written with spaces or dashes", () => {
+    expect(sanitizeCitizenText("ЕМБГ 0101 000 456 781 и 1505-995-450-125"))
+      .toBe(`ЕМБГ ${EMBG_MASK} и ${EMBG_MASK}`);
+  });
+
+  it("masks Macedonian mobile and landline numbers in common formats", () => {
+    for (const phone of ["070 123 456", "070/123-456", "+389 70 123 456", "0038970123456", "+38975123456", "02 312 3456"]) {
+      expect(sanitizeCitizenText(`Јавете се на ${phone}.`)).toBe(`Јавете се на ${PHONE_MASK}.`);
+    }
+  });
+
+  it("masks e-mail addresses, including Cyrillic ones", () => {
+    expect(sanitizeCitizenText("Пишете на test.user@example.mk или ана@пошта.мкд"))
+      .toBe(`Пишете на ${EMAIL_MASK} или ${EMAIL_MASK}`);
+  });
+
+  it("masks a 15-digit transaction account without mistaking it for an ЕМБГ or phone", () => {
+    expect(sanitizeCitizenText("Сметка 300000000012345 / 210-0000000001-23"))
+      .toBe(`Сметка ${ACCOUNT_MASK} / ${ACCOUNT_MASK}`);
+  });
+
+  it("leaves ordinary civic text untouched: fees, dates, deadlines, service numbers", () => {
+    const text = "Таксата е 150 ден., рок 15 дена, роден 12.03.2026, услуга 5457, 2026-12-12.";
+    expect(sanitizeCitizenText(text)).toBe(text);
+    expect(detectPersonalData(text)).toEqual([]);
+  });
+
+  it("does not mistake an ЕМБГ that starts with 07 or 02 for a phone", () => {
+    expect(detectPersonalData("0701990450123")).toEqual(["embg"]);
+    expect(detectPersonalData("0207 985 450 123")).toEqual(["embg"]);
+  });
+
+  it("reports which kinds of personal data were found, for the shield badge", () => {
+    expect(detectPersonalData("0101000456781, 070 123 456, a@b.mk").sort()).toEqual(["email", "embg", "phone"]);
+  });
+});
+
+describe("ЕМБГ checksum (local typo hint only)", () => {
+  it("accepts checksum-valid ЕМБГ, plain or spaced", () => {
+    expect(isValidEmbg("0101000456781")).toBe(true);
+    expect(isValidEmbg("1505 995 450 125")).toBe(true);
+  });
+
+  it("rejects wrong control digit, impossible dates and wrong length", () => {
+    expect(isValidEmbg("0101000456789")).toBe(false);
+    expect(isValidEmbg("3213000456781")).toBe(false);
+    expect(isValidEmbg("010100045678")).toBe(false);
+  });
+
+  it("still masks an ЕМБГ with a typo, but flags it", () => {
+    expect(sanitizeCitizenText("0101000456789")).toBe(EMBG_MASK);
+    expect(findInvalidEmbgs("мој 0101000456789 и 0101000456781")).toEqual(["0101000456789"]);
   });
 });

@@ -1,11 +1,12 @@
 // The chat window. Messages live only in React state (they disappear on page reload).
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Send, Loader2, FileText, CheckCircle2, ListOrdered, BookOpen, ArrowRight, ShieldCheck } from "lucide-react";
+import { Send, Loader2, FileText, CheckCircle2, ListOrdered, BookOpen, ArrowRight } from "lucide-react";
 import { askCivicAI, type CivicAnswer, type ChatTurn } from "@/lib/civic-ai.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { sanitizeCitizenText, sanitizeChatHistory } from "@/lib/privacy";
+import { PrivacyShieldBadge } from "@/components/PrivacyShieldBadge";
 import { getLifeEvent, type LifeEventId } from "@/lib/life-events";
 import { VerificationBadge } from "@/components/VerificationBadge";
 
@@ -118,7 +119,7 @@ export function Chat({
         <div ref={bottomRef} />
       </div>
 
-      {/\b\d{13}\b/.test(input) && <p role="status" className="flex items-center gap-2 px-3 py-2 text-xs text-success"><ShieldCheck className="h-4 w-4 shrink-0" /> ЕМБГ ќе биде заменет со [ЕМБГ_ЗАШТИТЕН].</p>}
+      <PrivacyShieldBadge text={input} />
 
       <form
         className="flex items-end gap-2 border-t border-border p-3"
