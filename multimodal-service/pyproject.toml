@@ -19,6 +19,12 @@ local = [
     "faster-whisper>=1.0.3",
     "pillow>=10.4.0",
     "numpy>=1.26.0",
+    # VEZILKA ASR models from huggingface.co/vezilka-ai (Moonshine default, Whisper LoRA optional)
+    "transformers>=4.48.0",
+    "torch>=2.0.0",
+    "peft>=0.11.0",
+    "av>=12.0.0",
+    "pypdfium2>=4.0.0",
 ]
 dev = [
     "pytest>=8.3.0",

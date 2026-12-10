@@ -178,17 +178,145 @@ class LocalPaddleOcrProvider:
             ) from exc
 
         ocr = self._get_ocr()
-        image = Image.open(io.BytesIO(content)).convert("RGB")
-        result = ocr.ocr(np.array(image), cls=True)
         lines: list[str] = []
         scores: list[float] = []
-        for page in result or []:
-            for entry in page or []:
-                if len(entry) >= 2 and isinstance(entry[1], (list, tuple)) and len(entry[1]) >= 2:
-                    lines.append(str(entry[1][0]))
-                    scores.append(float(entry[1][1]))
+        for image in self._load_images(content, filename, Image):
+            result = ocr.ocr(np.array(image), cls=True)
+            for page in result or []:
+                for entry in page or []:
+                    if len(entry) >= 2 and isinstance(entry[1], (list, tuple)) and len(entry[1]) >= 2:
+                        lines.append(str(entry[1][0]))
+                        scores.append(float(entry[1][1]))
         avg_conf = sum(scores) / len(scores) if scores else 0.0
         return OcrResult(text="\n".join(lines).strip(), confidence=round(avg_conf, 4), engine="paddleocr-local")
+
+    def _load_images(self, content: bytes, filename: str, image_cls) -> list:
+        """Return PIL images for one upload; PDFs are rendered page by page (needs pypdfium2)."""
+        if content.lstrip().startswith(b"%PDF"):
+            try:
+                import pypdfium2  # type: ignore[import-not-found]
+            except ImportError as exc:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Локалниот PDF OCR бара pypdfium2 (инсталирајте со optional dependency [local]).",
+                ) from exc
+            try:
+                pdf = pypdfium2.PdfDocument(content)
+                return [page.render(scale=2).to_pil().convert("RGB") for page in pdf]
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail="PDF документот не може да се прочита.") from exc
+        try:
+            return [image_cls.open(io.BytesIO(content)).convert("RGB")]
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Сликата не може да се прочита.") from exc
+
+
+def _decode_audio_16k_mono(content: bytes):
+    """Decode an uploaded recording (webm/wav/mp3/ogg/m4a) to a 16 kHz mono float array for Transformers pipelines."""
+    try:
+        import av  # type: ignore[import-not-found]
+        import numpy as np  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Локалниот ASR бара PyAV/numpy (инсталирајте со optional dependency [local]).",
+        ) from exc
+    try:
+        container = av.open(io.BytesIO(content))
+        stream = next(s for s in container.streams if s.type == "audio")
+        resampler = av.AudioResampler(format="fltp", layout="mono", rate=16000)
+        chunks: list = []
+        for frame in container.decode(stream):
+            for resampled in resampler.resample(frame):
+                chunks.append(resampled.to_ndarray())
+        container.close()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Аудиото не може да се прочита.") from exc
+    if not chunks:
+        raise HTTPException(status_code=400, detail="Аудиото не може да се прочита.")
+    samples = np.concatenate(chunks).astype(np.float32, copy=False) if len(chunks) > 1 else chunks[0].astype(np.float32, copy=False)
+    return samples.reshape(-1)
+
+
+def _load_moonshine_pipeline(model_id: str):
+    try:
+        from transformers import pipeline  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Локалниот Moonshine ASR бара transformers (инсталирајте со optional dependency [local]).",
+        ) from exc
+    return pipeline("automatic-speech-recognition", model=model_id)
+
+
+def _load_vezilka_whisper_pipeline(settings: Settings):
+    try:
+        import torch  # type: ignore[import-not-found]
+        from peft import PeftModel  # type: ignore[import-not-found]
+        from transformers import WhisperForConditionalGeneration, WhisperProcessor, pipeline  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Локалниот VEZILKA Whisper ASR бара torch/peft/transformers (инсталирајте со optional dependency [local]).",
+        ) from exc
+    processor = WhisperProcessor.from_pretrained(settings.whisper_base_model)
+    model = WhisperForConditionalGeneration.from_pretrained(settings.whisper_base_model, dtype=torch.float32)
+    model = PeftModel.from_pretrained(model, settings.vezilka_whisper_adapter).merge_and_unload()
+    return pipeline(
+        "automatic-speech-recognition",
+        model=model,
+        tokenizer=processor.tokenizer,
+        feature_extractor=processor.feature_extractor,
+    )
+
+
+class LocalMoonshineAsrProvider:
+    """VEZILKA fine-tuned Macedonian Moonshine models from huggingface.co/vezilka-ai (default: moonshine-base-mk)."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+        self._pipeline = None
+
+    def _get_pipeline(self):
+        if self._pipeline is None:
+            self._pipeline = _load_moonshine_pipeline(self._settings.moonshine_model)
+        return self._pipeline
+
+    async def transcribe(self, content: bytes, filename: str, content_type: str) -> AsrResult:
+        asr = self._get_pipeline()
+        samples = _decode_audio_16k_mono(content)
+        # Moonshine has no language/task tokens; generate_kwargs follow the VEZILKA model card.
+        result = asr(
+            {"array": samples, "sampling_rate": 16000},
+            generate_kwargs={"max_new_tokens": 192, "num_beams": 4},
+        )
+        text = str(result.get("text", "")).strip() if isinstance(result, dict) else str(result).strip()
+        return AsrResult(text=text, language="mk", engine=f"moonshine-local:{self._settings.moonshine_model}")
+
+
+class LocalVezilkaWhisperAsrProvider:
+    """VEZILKA Whisper Large V3 Turbo LoRA adapter (most accurate VEZILKA ASR model, CC BY-NC)."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+        self._pipeline = None
+
+    def _get_pipeline(self):
+        if self._pipeline is None:
+            self._pipeline = _load_vezilka_whisper_pipeline(self._settings)
+        return self._pipeline
+
+    async def transcribe(self, content: bytes, filename: str, content_type: str) -> AsrResult:
+        asr = self._get_pipeline()
+        samples = _decode_audio_16k_mono(content)
+        result = asr(
+            {"array": samples, "sampling_rate": 16000},
+            generate_kwargs={"language": "macedonian", "task": "transcribe", "num_beams": 4},
+        )
+        text = str(result.get("text", "")).strip() if isinstance(result, dict) else str(result).strip()
+        return AsrResult(text=text, language="mk", engine=f"vezilka-whisper-local:{self._settings.vezilka_whisper_adapter}")
 
 
 class LocalWhisperAsrProvider:
@@ -219,5 +347,11 @@ def build_providers(settings: Settings) -> tuple[OcrProvider, AsrProvider, TtsPr
     if settings.multimodal_mode == "remote":
         return RemoteOcrProvider(settings), RemoteAsrProvider(settings), RemoteTtsProvider(settings)
     if settings.multimodal_mode == "local":
-        return LocalPaddleOcrProvider(settings), LocalWhisperAsrProvider(settings), MockTtsProvider()
+        if settings.asr_engine == "vezilka-whisper":
+            asr_provider: AsrProvider = LocalVezilkaWhisperAsrProvider(settings)
+        elif settings.asr_engine == "whisper":
+            asr_provider = LocalWhisperAsrProvider(settings)
+        else:
+            asr_provider = LocalMoonshineAsrProvider(settings)
+        return LocalPaddleOcrProvider(settings), asr_provider, MockTtsProvider()
     return MockOcrProvider(), MockAsrProvider(), MockTtsProvider()

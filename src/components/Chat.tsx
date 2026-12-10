@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { sanitizeCitizenText, sanitizeChatHistory } from "@/lib/privacy";
 import { getLifeEvent, type LifeEventId } from "@/lib/life-events";
-import { MultimodalControls } from "@/components/MultimodalControls";
+import { MultimodalControls, TtsSpeakButton } from "@/components/MultimodalControls";
 import { VerificationBadge } from "@/components/VerificationBadge";
 
 type Message =
@@ -180,7 +180,10 @@ function AnswerCard({ answer, onLifeEvent }: { answer: CivicAnswer; onLifeEvent:
         status={answer.verification_status}
         issues={answer.verification_issues}
       />
-      <p className="font-medium">{answer.summary}</p>
+      <div className="flex items-start gap-2">
+        <p className="flex-1 font-medium">{answer.summary}</p>
+        <TtsSpeakButton text={[answer.summary, answer.explanation].filter(Boolean).join("\n")} />
+      </div>
       {answer.explanation && (
         <p className="text-sm leading-relaxed text-foreground/85">{answer.explanation}</p>
       )}
