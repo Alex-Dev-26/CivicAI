@@ -34,4 +34,46 @@ describe("Citizen workspace state", () => {
     fireEvent.change(screen.getByLabelText("Име и презиме", { exact: false, selector: "input" }), { target: { value: "Друго име" } });
     expect(screen.getByRole("checkbox", { name: /Ги проверив/ })).not.toBeChecked();
   });
+
+  it("guides the user through the BusinessWizard steps, circle progress widget, and tailored paperwork", () => {
+    render(<LifeEventWorkspace event={getLifeEvent("nov-biznis")} onClose={vi.fn()} />);
+
+    // Step 1: Business type question + ? tooltip button + 4-step circle progress widget
+    expect(screen.getByLabelText("Што претставува секој вид на бизнис?")).toBeDefined();
+    expect(screen.getByLabelText("Чекор 1: Вид на бизнис")).toHaveAttribute("aria-current", "step");
+
+    // Select ТП (Трговец поединец) and advance through Step 2 to Step 3
+    fireEvent.click(screen.getByRole("radio", { name: /ТП/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Продолжи/ }));
+    expect(screen.getByLabelText("Чекор 2: Начин на работа")).toHaveAttribute("aria-current", "step");
+
+    fireEvent.click(screen.getByRole("button", { name: /Да — додај ДДВ-01 пријава/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Продолжи кон податоци/ }));
+    expect(screen.getByLabelText("Чекор 3: Една пријава")).toHaveAttribute("aria-current", "step");
+
+    for (const [label, value] of [
+      ["Име и презиме", "Тест Основач"],
+      ["ЕМБГ", "0101000456789"],
+      ["Адреса на живеење", "Ул. Македонија 10"],
+      ["Општина", "Центар"],
+      ["Телефон", "+38970111222"],
+      ["Посакуван назив на бизнисот (ТП)", "ТП Мој Занает"],
+      ["Адреса на седиште", "Ул. Македонија 10"],
+      ["Приоритетна дејност", "ИТ консултантски услуги"],
+    ]) {
+      fireEvent.change(screen.getByLabelText(label!, { exact: false, selector: "input" }), {
+        target: { value: value! },
+      });
+    }
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Ги проверив внесените податоци/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Генерирај комплетен пакет/ }));
+
+    // Step 4: Circle 4 active + all 5 tailored TP + VAT forms rendered
+    expect(screen.getByLabelText("Чекор 4: Готов пакет")).toHaveAttribute("aria-current", "step");
+    expect(screen.getByText(/Сите 5 документи се пополнети одеднаш/)).toBeDefined();
+    expect(
+      screen.getAllByText(/Подготвително барање за упис на Трговец поединец \(ТП\)/).length,
+    ).toBeGreaterThan(0);
+  });
 });
