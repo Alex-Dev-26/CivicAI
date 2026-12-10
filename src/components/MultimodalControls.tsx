@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2, Mic, Square } from "lucide-react";
+import { ImagePlus, Loader2, Mic, Square, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { extractDocumentText, transcribeVoice } from "@/lib/multimodal-client";
+import {
+  checkMultimodalHealth,
+  extractDocumentText,
+  synthesizeSpeech,
+  transcribeVoice,
+} from "@/lib/multimodal-client";
 
 export function MultimodalControls({
   disabled,
@@ -14,10 +19,22 @@ export function MultimodalControls({
 }) {
   const [busy, setBusy] = useState<"ocr" | "asr" | null>(null);
   const [recording, setRecording] = useState(false);
+  // null = health check not finished yet; false = sidecar offline, controls stay disabled.
+  const [online, setOnline] = useState<boolean | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void checkMultimodalHealth().then((health) => {
+      if (!cancelled) setOnline(health !== null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -99,7 +116,8 @@ export function MultimodalControls({
     }
   }
 
-  const controlsDisabled = Boolean(disabled) || busy !== null;
+  const controlsDisabled = Boolean(disabled) || busy !== null || online === false;
+  const offlineTitle = online === false ? "Мултимодалниот сервис не работи" : undefined;
 
   return (
     <>
@@ -119,7 +137,7 @@ export function MultimodalControls({
         disabled={controlsDisabled || recording}
         onClick={() => fileInputRef.current?.click()}
         aria-label="Скенирај документ (OCR)"
-        title="Скенирај документ (OCR)"
+        title={offlineTitle ?? "Скенирај документ (OCR)"}
       >
         {busy === "ocr" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
       </Button>
@@ -131,7 +149,7 @@ export function MultimodalControls({
         disabled={controlsDisabled}
         onClick={() => void toggleRecording()}
         aria-label={recording ? "Стопирај снимање" : "Гласовно прашање"}
-        title={recording ? "Стопирај снимање" : "Гласовно прашање"}
+        title={offlineTitle ?? (recording ? "Стопирај снимање" : "Гласовно прашање")}
       >
         {busy === "asr" ? (
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -142,5 +160,62 @@ export function MultimodalControls({
         )}
       </Button>
     </>
+  );
+}
+
+/** Reads an assistant answer aloud via the sidecar TTS endpoint (POST /tts). */
+export function TtsSpeakButton({ text, disabled }: { text: string; disabled?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const urlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause();
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    };
+  }, []);
+
+  async function speak() {
+    if (busy) return;
+    setError(null);
+    if (audioRef.current && urlRef.current) {
+      await audioRef.current.play().catch(() => setError("Не успеа репродукцијата на аудио."));
+      return;
+    }
+    setBusy(true);
+    try {
+      const blob = await synthesizeSpeech(text.slice(0, 2000));
+      urlRef.current = URL.createObjectURL(blob);
+      audioRef.current = new Audio(urlRef.current);
+      await audioRef.current.play();
+    } catch {
+      setError("TTS не е достапен.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8 shrink-0"
+        disabled={disabled || busy || !text.trim()}
+        onClick={() => void speak()}
+        aria-label="Прочитај наглас"
+        title="Прочитај наглас"
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Volume2 className="h-4 w-4" />}
+      </Button>
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      )}
+    </span>
   );
 }
