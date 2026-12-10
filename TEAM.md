@@ -42,7 +42,7 @@
 ## 3. Shared Database & Data Template (Read Before Coding)
 
 1. **One Shared Supabase Project:** All 3 teammates connect to the **exact same Supabase database** (`uxdpfnsvidpcokjvsbtk`). Copy the shared `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from our private team chat into your local `.env`. **Never commit `.env` to Git.**
-2. **Schema Freeze Rule:** Never change tables or columns manually in the Supabase web dashboard. If we ever need a database change, we write an additive SQL migration in `supabase/migrations/` and sync with Alex first.
+2. **Schema Freeze Rule:** Never change tables or columns manually in the Supabase web dashboard. If we ever need a database change, we write an additive SQL migration in `supabase/migrations/` and sync with me (Alex) first.
 3. **Keep Business & Newborn Matching the Same Template:**
    - Every life event in `src/lib/life-events.ts` uses the same 5 citizen fields (`fullName`, `embg`, `address`, `municipality`, `phone`) plus its own event `fields`.
    - Every field ID listed inside `step.form_template.fields` **must exist** in `CITIZEN_FIELDS` or that event's `fields` list (otherwise tests will fail).
@@ -72,7 +72,7 @@ git commit -m "feat: short description of what you built"
 git push -u origin feat/<your-branch>
 ```
 
-**Daily 21:00 Sync:** Every evening at **21:00**, we merge passing PRs into `main` in order (**Rudina → Alex → Bojan**), run `npm test -- --run && npm run build` on `main`, and pull the fresh `main` back into our branches.
+
 
 ---
 
