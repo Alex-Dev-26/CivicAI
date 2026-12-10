@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { sanitizeCitizenText, sanitizeChatHistory } from "@/lib/privacy";
 import { PrivacyShieldBadge } from "@/components/PrivacyShieldBadge";
 import { getLifeEvent, type LifeEventId } from "@/lib/life-events";
+import { MultimodalControls, TtsSpeakButton } from "@/components/MultimodalControls";
 import { VerificationBadge } from "@/components/VerificationBadge";
 
 type Message =
@@ -27,6 +28,7 @@ export function Chat({
   const ask = useServerFn(askCivicAI);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [multimodalError, setMultimodalError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -120,6 +122,11 @@ export function Chat({
       </div>
 
       <PrivacyShieldBadge text={input} />
+      {multimodalError && (
+        <p role="alert" className="px-3 py-1.5 text-xs text-destructive">
+          {multimodalError}
+        </p>
+      )}
 
       <form
         className="flex items-end gap-2 border-t border-border p-3"
@@ -128,6 +135,14 @@ export function Chat({
           void send(input);
         }}
       >
+        <MultimodalControls
+          disabled={loading}
+          onError={setMultimodalError}
+          onTextRecognized={(recognized) => {
+            setInput((prev) => (prev.trim() ? `${prev.trim()} ${recognized}` : recognized));
+            inputRef.current?.focus();
+          }}
+        />
         <Textarea
           ref={inputRef}
           autoFocus
@@ -166,7 +181,10 @@ function AnswerCard({ answer, onLifeEvent }: { answer: CivicAnswer; onLifeEvent:
         status={answer.verification_status}
         issues={answer.verification_issues}
       />
-      <p className="font-medium">{answer.summary}</p>
+      <div className="flex items-start gap-2">
+        <p className="flex-1 font-medium">{answer.summary}</p>
+        <TtsSpeakButton text={[answer.summary, answer.explanation].filter(Boolean).join("\n")} />
+      </div>
       {answer.explanation && (
         <p className="text-sm leading-relaxed text-foreground/85">{answer.explanation}</p>
       )}
