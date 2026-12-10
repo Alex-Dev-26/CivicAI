@@ -164,7 +164,9 @@ class LocalPaddleOcrProvider:
                     status_code=503,
                     detail="Локалниот PaddleOCR не е инсталиран (инсталирајте со optional dependency [local]).",
                 ) from exc
-            self._ocr = PaddleOCR(use_angle_cls=True, lang=self._settings.ocr_lang)
+            # PaddleOCR 2.x has no "mk" language code; Macedonian Cyrillic uses "cyrillic".
+            paddle_lang = "cyrillic" if self._settings.ocr_lang == "mk" else self._settings.ocr_lang
+            self._ocr = PaddleOCR(use_angle_cls=True, lang=paddle_lang)
         return self._ocr
 
     async def extract_text(self, content: bytes, filename: str, content_type: str) -> OcrResult:
@@ -236,8 +238,11 @@ def _decode_audio_16k_mono(content: bytes):
         raise HTTPException(status_code=400, detail="Аудиото не може да се прочита.") from exc
     if not chunks:
         raise HTTPException(status_code=400, detail="Аудиото не може да се прочита.")
-    samples = np.concatenate(chunks).astype(np.float32, copy=False) if len(chunks) > 1 else chunks[0].astype(np.float32, copy=False)
-    return samples.reshape(-1)
+    # Resampled frames are (1, N) planar arrays with varying N: flatten each
+    # frame to 1-D before concatenating along the time axis.
+    flat_chunks = [np.asarray(chunk, dtype=np.float32).reshape(-1) for chunk in chunks]
+    samples = np.concatenate(flat_chunks) if len(flat_chunks) > 1 else flat_chunks[0]
+    return samples.astype(np.float32, copy=False)
 
 
 def _load_moonshine_pipeline(model_id: str):
