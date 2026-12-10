@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CITIZEN_FIELDS, LIFE_EVENTS, getLifeEvent } from "@/lib/life-events";
 import { buildFormsHtml, prepareLifeEventForms, validateWallet, type CitizenWallet } from "@/lib/life-event-forms";
+import {
+  DEFAULT_BUSINESS_PROFILE,
+  prepareTailoredBusinessForms,
+  validateBusinessWizardWallet,
+} from "@/lib/business-wizard";
 
 export function sampleWallet(): CitizenWallet {
   return { fullName: "Тест Граѓанин", embg: "0101000456789", address: "Тест улица 1", municipality: "Скопје", phone: "+38970123456", childName: "Тест Дете", childBirthDate: "2026-12-01", childBirthPlace: "Скопје", companyName: "Тест ДООЕЛ", companyAddress: "Тест улица 2", activity: "Услуги" };
@@ -55,5 +60,28 @@ describe("Local batch forms", () => {
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
     expect(html).toContain("0101000456789");
+  });
+
+  it("tailors business paperwork across TP, DOOEL, and DOO (including optional VAT)", () => {
+    const tpResult = prepareTailoredBusinessForms(
+      { ...DEFAULT_BUSINESS_PROFILE, entityType: "tp" },
+      sampleWallet(),
+    );
+    expect(tpResult.forms).toHaveLength(4);
+    expect(tpResult.forms[0]?.title).toContain("Трговец поединец (ТП)");
+
+    const dooMissingPartners = validateBusinessWizardWallet(
+      { ...DEFAULT_BUSINESS_PROFILE, entityType: "doo" },
+      sampleWallet(),
+    );
+    expect(dooMissingPartners["coFounders"]).toBeDefined();
+
+    const dooWithVat = prepareTailoredBusinessForms(
+      { ...DEFAULT_BUSINESS_PROFILE, entityType: "doo", vatPlan: "voluntary-vat" },
+      { ...sampleWallet(), coFounders: "Партнер 1 (50%), Партнер 2 (50%)" },
+    );
+    expect(dooWithVat.forms).toHaveLength(5);
+    expect(dooWithVat.forms[0]?.title).toContain("ДОО");
+    expect(dooWithVat.forms.some((f) => f.stepId === "company-vat")).toBe(true);
   });
 });

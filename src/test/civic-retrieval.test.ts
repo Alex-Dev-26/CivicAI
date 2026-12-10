@@ -31,6 +31,7 @@ import {
   getVerificationReasons,
   parseLLMJson,
   searchDocuments,
+  selectPromptDocs,
   verifyDraftAnswer,
   type DraftAnswer,
 } from "../lib/civic-ai.functions";
@@ -138,36 +139,50 @@ describe("Conditional Audit-Only RVF", () => {
     suggested_life_event_id: null,
   };
 
-  it("uses fast_path (no verification reasons) for strong semantic matches without risky claims", () => {
+  it("uses fast_path for single-service lookups (including licni-dokumenti)", () => {
     expect(getVerificationReasons([{ rank: 0.088 }], cleanDraft)).toEqual([]);
-    expect(getVerificationReasons([{ rank: 0.0091 }], cleanDraft, false)).toEqual([]);
-  });
-
-  it("triggers verification on weak retrieval, numeric claims, uncited requirements, and life events", () => {
-    expect(getVerificationReasons([{ rank: 0.009 }], cleanDraft)).toContain("weak_retrieval");
-    expect(getVerificationReasons([{ rank: 0.005 }], cleanDraft, false)).toContain("weak_retrieval");
-    expect(getVerificationReasons([], cleanDraft)).toContain("weak_retrieval");
-
     expect(
-      getVerificationReasons([{ rank: 0.09 }], {
+      getVerificationReasons([{ rank: 0.088 }], {
         ...cleanDraft,
         explanation: "Таксата изнесува 310 ден. и рокот е 15 дена.",
+        suggested_life_event_id: "licni-dokumenti",
       }),
-    ).toContain("numeric_claims");
+    ).toEqual([]);
+  });
+
+  it("trims prompt docs to top 3 when #1 rank >= 0.07 and keeps all docs otherwise", () => {
+    const sixDocs = [0.09, 0.06, 0.05, 0.04, 0.03, 0.02].map((rank, i) => ({ id: i, rank }));
+    expect(selectPromptDocs(sixDocs)).toHaveLength(3);
+
+    const broadDocs = [0.04, 0.03, 0.02, 0.01].map((rank, i) => ({ id: i, rank }));
+    expect(selectPromptDocs(broadDocs)).toHaveLength(4);
+  });
+
+  it("triggers verification only on missing sources, multi-institution events, or uncited requirements", () => {
+    expect(getVerificationReasons([], { ...cleanDraft, required_documents: [] })).toEqual([
+      "no_sources",
+    ]);
 
     expect(
       getVerificationReasons([{ rank: 0.09 }], {
         ...cleanDraft,
         source_numbers: [],
       }),
-    ).toContain("uncited_requirements");
+    ).toEqual(["uncited_requirements"]);
 
     expect(
       getVerificationReasons([{ rank: 0.09 }], {
         ...cleanDraft,
         suggested_life_event_id: "nov-biznis",
       }),
-    ).toContain("life_event");
+    ).toEqual(["multi_institution_event"]);
+
+    expect(
+      getVerificationReasons([{ rank: 0.09 }], {
+        ...cleanDraft,
+        suggested_life_event_id: "novorodence",
+      }),
+    ).toEqual(["multi_institution_event"]);
   });
 
   it("keeps Pass 1 untouched when VERIFY_MODEL confirms the draft is grounded", async () => {
@@ -176,10 +191,10 @@ describe("Conditional Audit-Only RVF", () => {
     });
 
     const result = await verifyDraftAnswer({
-      question: "Колку чини лична карта?",
-      sourcesText: "[1] Лична карта (МВР)\nТакса 310 ден.",
+      question: "Како да отворам ДООЕЛ?",
+      sourcesText: "[1] Основање ДООЕЛ (ЦРРСМ)\nУпис за 4 часа.",
       draft: cleanDraft,
-      reasons: ["numeric_claims"],
+      reasons: ["multi_institution_event"],
     });
 
     expect(mocks.chat).toHaveBeenCalledWith(
@@ -212,7 +227,7 @@ describe("Conditional Audit-Only RVF", () => {
       question: "Колку чини лична карта?",
       sourcesText: "[1] Лична карта (МВР)\nТакса 310 ден.",
       draft: { ...cleanDraft, explanation: "Таксата е 900 ден." },
-      reasons: ["numeric_claims"],
+      reasons: ["uncited_requirements"],
     });
 
     expect(result).toEqual({
@@ -227,21 +242,36 @@ describe("Conditional Audit-Only RVF", () => {
       .mockRejectedValueOnce(new mocks.MockAPIError(503, "High demand"))
       .mockResolvedValueOnce({ choices: [{ message: { content: '{"summary":"OK"}' } }] });
 
-    const res = await createDraftCompletion([{ role: "user", content: "Тест" }]);
-    expect(res.choices[0]?.message.content).toBe('{"summary":"OK"}');
+    const { response, usedModel } = await createDraftCompletion([
+      { role: "user", content: "Тест" },
+    ]);
+    expect(response.choices[0]?.message.content).toBe('{"summary":"OK"}');
+    expect(usedModel).toBe(FALLBACK_MODEL);
     expect(mocks.chat).toHaveBeenCalledTimes(2);
     expect(mocks.chat).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
         model: RESEARCH_MODEL,
-        extra_body: { google: { thinking_config: { thinking_level: "low" } } },
+        extra_body: {
+          google: {
+            thinking_config: {
+              thinking_level: RESEARCH_MODEL.includes("flash-lite") ? "minimal" : "low",
+            },
+          },
+        },
       }),
     );
     expect(mocks.chat).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
         model: FALLBACK_MODEL,
-        extra_body: { google: { thinking_config: { thinking_level: "low" } } },
+        extra_body: {
+          google: {
+            thinking_config: {
+              thinking_level: FALLBACK_MODEL?.includes("flash-lite") ? "minimal" : "low",
+            },
+          },
+        },
       }),
     );
   });

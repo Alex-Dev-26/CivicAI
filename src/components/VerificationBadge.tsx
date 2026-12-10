@@ -1,4 +1,4 @@
-import { ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { Clock, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import type { VerificationStatus } from "@/lib/civic-ai.functions";
 
 export function VerificationBadge({
@@ -37,6 +37,18 @@ export function VerificationBadge({
             ))}
           </ul>
         )}
+      </div>
+    );
+  }
+
+  if (status === "verify_skipped") {
+    return (
+      <div
+        role="status"
+        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs text-muted-foreground"
+      >
+        <Clock className="h-3.5 w-3.5 shrink-0" />
+        <span>Едностепен одговор (втората проверка истече)</span>
       </div>
     );
   }

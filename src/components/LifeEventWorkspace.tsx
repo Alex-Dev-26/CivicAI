@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { CITIZEN_FIELDS, LIFE_EVENTS, type LifeEvent, type LifeEventId, type WalletField } from "@/lib/life-events";
 import { buildFormsHtml, prepareLifeEventForms, validateWallet, type CitizenWallet, type PreparedForm } from "@/lib/life-event-forms";
 import { EMBG_MASK } from "@/lib/privacy";
+import { BusinessWizard } from "@/components/BusinessWizard";
 
 export function LifeEventSelector({ onSelect }: { onSelect: (id: LifeEventId) => void }) {
   return (
@@ -38,9 +39,8 @@ export function LifeEventWorkspace({ event, onClose }: { event: LifeEvent | unde
   useEffect(() => {
     if (event) window.scrollTo({ top: 0, behavior: "instant" });
   }, [event?.id]);
-  if (!event) return null;
-  const forms = generated?.eventId === event.id ? generated.forms : [];
-  const done = event.ordered_steps.filter((step) => completed.includes(step.id)).length;
+  const forms = event && generated?.eventId === event.id ? generated.forms : [];
+  const done = event ? event.ordered_steps.filter((step) => completed.includes(step.id)).length : 0;
 
   function updateValue(id: string, value: string) {
     setWallet((previous) => ({ ...previous, [id]: value }));
@@ -95,6 +95,9 @@ export function LifeEventWorkspace({ event, onClose }: { event: LifeEvent | unde
   }
 
   return (
+    <>
+      <BusinessWizard active={event?.id === "nov-biznis"} onClose={onClose} />
+      {event && event.id !== "nov-biznis" && (
     <main className="life-event-workspace mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="workspace-controls">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -157,6 +160,8 @@ export function LifeEventWorkspace({ event, onClose }: { event: LifeEvent | unde
         <div className="grid gap-6">{forms.map((form) => <FormPreview key={form.stepId} form={form} />)}</div>
       </section>}
     </main>
+      )}
+    </>
   );
 }
 
