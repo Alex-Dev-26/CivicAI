@@ -6,6 +6,12 @@ import {
   prepareTailoredBusinessForms,
   validateBusinessWizardWallet,
 } from "@/lib/business-wizard";
+import {
+  buildOfficialDocumentsHtml,
+  compileRequiredBusinessDocuments,
+  getDocumentCompletionStats,
+} from "@/lib/business-documents";
+import { buildSectorPreviewProfile } from "@/lib/citizen-profile";
 
 export function sampleWallet(): CitizenWallet {
   return { fullName: "Тест Граѓанин", embg: "0101000456789", address: "Тест улица 1", municipality: "Скопје", phone: "+38970123456", childName: "Тест Дете", childBirthDate: "2026-12-01", childBirthPlace: "Скопје", companyName: "Тест ДООЕЛ", companyAddress: "Тест улица 2", activity: "Услуги" };
@@ -83,5 +89,78 @@ describe("Local batch forms", () => {
     expect(dooWithVat.forms).toHaveLength(5);
     expect(dooWithVat.forms[0]?.title).toContain("ДОО");
     expect(dooWithVat.forms.some((f) => f.stepId === "company-vat")).toBe(true);
+  });
+
+  it("compiles all 6 official Macedonian HTML+CSS forms, auto-adds AHV for bakery, and escapes HTML", () => {
+    const bakeryDocs = compileRequiredBusinessDocuments({
+      entityType: "dooel",
+      sector: "bakery-food",
+      includeVat: true,
+      includeAmendmentForm: false,
+    });
+    expect(bakeryDocs.map((d) => d.id)).toEqual([
+      "obrazec-po",
+      "osnovacki-akt",
+      "ujp-rdo",
+      "ddv-01",
+      "ahv-hrana",
+    ]);
+
+    const itDocs = compileRequiredBusinessDocuments({
+      entityType: "dooel",
+      sector: "it-services",
+      includeVat: true,
+      includeAmendmentForm: true,
+    });
+    expect(itDocs.map((d) => d.id)).toEqual([
+      "obrazec-po",
+      "osnovacki-akt",
+      "ujp-rdo",
+      "ddv-01",
+      "obrazec-pp",
+    ]);
+
+    const preview = buildSectorPreviewProfile("bakery-food", {
+      fullName: "Марко Петровски",
+      embg: "1205994450019",
+      address: "Бул. Партизански одреди 42",
+      city: "Скопје",
+      municipality: "Карпош",
+      phone: "+38970234567",
+      email: "marko@primer.mk",
+      companyName: "ЗЛАТНО КЛАСЈЕ",
+    });
+    const statsBefore = getDocumentCompletionStats(bakeryDocs[0]!, {}, preview);
+    expect(statsBefore.filledCount).toBe(0);
+    expect(statsBefore.ghostPreviewCount).toBeGreaterThan(10);
+
+    const allSix = compileRequiredBusinessDocuments({
+      entityType: "doo",
+      sector: "bakery-food",
+      includeVat: true,
+      includeAmendmentForm: true,
+    });
+    expect(allSix).toHaveLength(6);
+
+    const html = buildOfficialDocumentsHtml(
+      allSix,
+      {
+        ...preview,
+        companyName: '<script>alert("xss")</script>',
+        activity: '<img src=x onerror="alert(1)">',
+      },
+      { entityType: "doo", sector: "bakery-food", includeVat: true, includeAmendmentForm: true },
+      new Date("2026-12-12T10:00:00Z"),
+    );
+    expect(html.match(/<article class="sheet/g)).toHaveLength(6);
+    expect(html).toContain("Образец ПО");
+    expect(html).toContain("УЈП-РДО");
+    expect(html).toContain("ДДВ-01");
+    expect(html).toContain("ОБ 8.5-4.2-46в03");
+    expect(html).toContain("Образец ПП");
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;SCRIPT&gt;ALERT(&quot;XSS&quot;)&lt;/SCRIPT&gt;");
+    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
   });
 });

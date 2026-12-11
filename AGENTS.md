@@ -183,9 +183,10 @@ export type LifeEvent = {
    - All user prompts and conversation history turns (both `user` and `assistant`) MUST pass through `sanitizeCitizenText()` and `sanitizeChatHistory()` (`EMBG_MASK = "[ЕМБГ_ЗАШТИТЕН]"`):
      - Client-side before calling `askCivicAI` (`src/components/Chat.tsx`).
      - Server-side inside `validateCivicInput()` **before** history turn truncation (`2000` chars) and again inside `searchDocuments()` (`src/lib/civic-ai.functions.ts`).
-2. **Local-Only Citizen Wallet:**
-   - `CitizenWallet` values, step checkboxes, confirmation state, and `PreparedForm[]` MUST remain strictly in React `useState` memory in `src/components/LifeEventWorkspace.tsx`—**NEVER** write them to `localStorage`, `sessionStorage`, cookies, Supabase, or AI calls.
-   - Always escape citizen values with `escapeHtml()` inside `buildFormsHtml()` to prevent XSS in downloaded offline HTML bundles.
+2. **Local-Only Citizen Wallet & Client-Side AES-256-GCM Profile Vault:**
+   - Unauthenticated `CitizenWallet` values, step checkboxes, confirmation state, and `PreparedForm[]` in `src/components/LifeEventWorkspace.tsx` remain strictly in React `useState` memory—**NEVER** write plaintext citizen PII to `localStorage`, `sessionStorage`, cookies, Supabase, or AI calls.
+   - Authenticated citizen profiles (`public.citizen_profiles` via additive migration `supabase/migrations/20261211173000_create_encrypted_citizen_profiles.sql` and `src/lib/profile-vault.ts`) MUST encrypt all fields client-side in the browser using Web Crypto `AES-256-GCM` (`PBKDF2` key derived in browser RAM) before storing `{ ciphertext, iv, salt }` under owner-only RLS (`auth.uid() = user_id`). Plaintext PII and decryption keys MUST NEVER be transmitted to Supabase or external LLMs.
+   - Always escape citizen values with `escapeHtml()` inside `buildFormsHtml()` and `buildOfficialDocumentsHtml()` to prevent XSS in downloaded offline HTML bundles.
 3. **Secret Hygiene:**
    - **NEVER** commit `.env`, API keys, or service-role tokens. Only `.env.example` with blank secret values may be tracked in Git.
 

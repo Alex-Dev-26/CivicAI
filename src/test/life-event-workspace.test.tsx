@@ -35,45 +35,58 @@ describe("Citizen workspace state", () => {
     expect(screen.getByRole("checkbox", { name: /Ги проверив/ })).not.toBeChecked();
   });
 
-  it("guides the user through the BusinessWizard steps, circle progress widget, and tailored paperwork", () => {
+  it("supports start picker opt-in VAT, sketch studio arrows, 2/5 indicator, borderless inputs, checkboxes, and split fill/clear pill", () => {
     render(<LifeEventWorkspace event={getLifeEvent("nov-biznis")} onClose={vi.fn()} />);
 
-    // Step 1: Business type question + ? tooltip button + 4-step circle progress widget
+    // 1. Start Picker: VAT (ДДВ-01) is opt-in (off by default); agree to include ДДВ-01
     expect(screen.getByLabelText("Што претставува секој вид на бизнис?")).toBeDefined();
-    expect(screen.getByLabelText("Чекор 1: Вид на бизнис")).toHaveAttribute("aria-current", "step");
+    const vatYesBtn = screen.getByRole("button", { name: /Да — вклучи пријава за ДДВ/ });
+    expect(vatYesBtn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(vatYesBtn);
+    expect(vatYesBtn).toHaveAttribute("aria-pressed", "true");
 
-    // Select ТП (Трговец поединец) and advance through Step 2 to Step 3
-    fireEvent.click(screen.getByRole("radio", { name: /ТП/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Продолжи/ }));
-    expect(screen.getByLabelText("Чекор 2: Начин на работа")).toHaveAttribute("aria-current", "step");
+    // Compile documents and skip 1.1s interstitial
+    fireEvent.click(screen.getByRole("button", { name: /Компајлирај потребни документи/ }));
+    expect(screen.getByText(/Се компајлираат сите потребни документи/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Отвори веднаш/ }));
 
-    fireEvent.click(screen.getByRole("button", { name: /Да — додај ДДВ-01 пријава/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Продолжи кон податоци/ }));
-    expect(screen.getByLabelText("Чекор 3: Една пријава")).toHaveAttribute("aria-current", "step");
-
-    for (const [label, value] of [
-      ["Име и презиме", "Тест Основач"],
-      ["ЕМБГ", "0101000456789"],
-      ["Адреса на живеење", "Ул. Македонија 10"],
-      ["Општина", "Центар"],
-      ["Телефон", "+38970111222"],
-      ["Посакуван назив на бизнисот (ТП)", "ТП Мој Занает"],
-      ["Адреса на седиште", "Ул. Македонија 10"],
-      ["Приоритетна дејност", "ИТ консултантски услуги"],
-    ]) {
-      fireEvent.change(screen.getByLabelText(label!, { exact: false, selector: "input" }), {
-        target: { value: value! },
-      });
-    }
-
-    fireEvent.click(screen.getByRole("checkbox", { name: /Ги проверив внесените податоци/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Генерирај комплетен пакет/ }));
-
-    // Step 4: Circle 4 active + all 5 tailored TP + VAT forms rendered
-    expect(screen.getByLabelText("Чекор 4: Готов пакет")).toHaveAttribute("aria-current", "step");
-    expect(screen.getByText(/Сите 5 документи се пополнети одеднаш/)).toBeDefined();
+    // 2. Document 1 active in header sketches, title outside A4, and bare "1/5" widget on the right
     expect(
-      screen.getAllByText(/Подготвително барање за упис на Трговец поединец \(ТП\)/).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole("button", { name: /Отвори документ 1: Образец ПО/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("1/5")).toBeDefined();
+    expect(
+      screen.getByRole("heading", { name: /Пријава за основање \(ДООЕЛ\) \(Образец ПО\)/ }),
+    ).toBeDefined();
+
+    // 3. Borderless caret-only input with ellipsis truncation class & real clickable checkboxes
+    const lastNameInput = screen.getByRole("textbox", { name: "Презиме на подносител" });
+    expect(lastNameInput.className).toContain("truncate");
+    expect(lastNameInput.className).toContain("border-0");
+    fireEvent.change(lastNameInput, { target: { value: "Стојановски" } });
+    expect(lastNameInput).toHaveValue("Стојановски");
+
+    const agentCheckbox = screen.getByRole("checkbox", { name: /Регистрационен агент/ });
+    expect(agentCheckbox).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(agentCheckbox);
+    expect(agentCheckbox).toHaveAttribute("aria-checked", "true");
+
+    // 4. Two-color split pill below document: blue "Пополни ... полиња ✨" and red "Избриши препораки"
+    const fillPillBtn = screen.getByRole("button", { name: /Пополни \d+ поли?ња? ✨/ });
+    expect(fillPillBtn.className).toContain("bg-blue-600");
+    const clearPillBtn = screen.getByRole("button", { name: "Избриши препораки" });
+    expect(clearPillBtn.className).toContain("bg-red-600");
+    fireEvent.click(clearPillBtn);
+    expect(screen.queryByRole("button", { name: "Избриши препораки" })).toBeNull();
+
+    // 5. Clicking right (>) arrow previews Document 2, updates indicator to "2/5", and highlights Document 2 at top
+    fireEvent.click(screen.getByRole("button", { name: "Следен документ" }));
+    expect(screen.getByText("2/5")).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: /Отвори документ 2: Одлука ЗТД/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("heading", { name: /Одлука и Изјава за основање \(Одлука ЗТД\)/ }),
+    ).toBeDefined();
   });
 });

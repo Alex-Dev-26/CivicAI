@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { CITIZEN_FIELDS, LIFE_EVENTS, type LifeEvent, type LifeEventId, type WalletField } from "@/lib/life-events";
 import { buildFormsHtml, prepareLifeEventForms, validateWallet, type CitizenWallet, type PreparedForm } from "@/lib/life-event-forms";
 import { EMBG_MASK } from "@/lib/privacy";
-import { BusinessWizard } from "@/components/BusinessWizard";
+import { BusinessDocumentStudio } from "@/components/BusinessDocumentStudio";
 
 export function LifeEventSelector({ onSelect }: { onSelect: (id: LifeEventId) => void }) {
   return (
@@ -96,7 +96,7 @@ export function LifeEventWorkspace({ event, onClose }: { event: LifeEvent | unde
 
   return (
     <>
-      <BusinessWizard active={event?.id === "nov-biznis"} onClose={onClose} />
+      <BusinessDocumentStudio active={event?.id === "nov-biznis"} onClose={onClose} />
       {event && event.id !== "nov-biznis" && (
     <main className="life-event-workspace mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="workspace-controls">

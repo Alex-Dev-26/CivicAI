@@ -10,6 +10,7 @@ import { PrivacyShieldBadge } from "@/components/PrivacyShieldBadge";
 import { getLifeEvent, type LifeEventId } from "@/lib/life-events";
 import { MultimodalControls, TtsSpeakButton } from "@/components/MultimodalControls";
 import { VerificationBadge } from "@/components/VerificationBadge";
+import { ProfileSavePrompt } from "@/components/ProfileSavePrompt";
 
 type Message =
   | { role: "user"; text: string }
@@ -29,6 +30,7 @@ export function Chat({
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [multimodalError, setMultimodalError] = useState<string | null>(null);
+  const [latestRawMessage, setLatestRawMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -38,9 +40,12 @@ export function Chat({
     onBusyChange?.(loading);
   }, [loading, onBusyChange]);
 
-  async function send(question: string) {
-    question = sanitizeCitizenText(question.trim());
-    if (!question || loading) return;
+  async function send(rawQuestion: string) {
+    const trimmedRaw = rawQuestion.trim();
+    if (!trimmedRaw || loading) return;
+    setLatestRawMessage(trimmedRaw);
+    const question = sanitizeCitizenText(trimmedRaw);
+    if (!question) return;
 
     // Short text history for the AI so follow-up questions make sense.
     const history: ChatTurn[] = sanitizeChatHistory(messages.flatMap((m): ChatTurn[] =>
@@ -121,6 +126,7 @@ export function Chat({
         <div ref={bottomRef} />
       </div>
 
+      <ProfileSavePrompt latestRawMessage={latestRawMessage} />
       <PrivacyShieldBadge text={input} />
       {multimodalError && (
         <p role="alert" className="px-3 py-1.5 text-xs text-destructive">

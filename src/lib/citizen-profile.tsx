@@ -1,0 +1,536 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import type { User } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  decryptProfilePayload,
+  deleteEncryptedProfileFromSupabase,
+  encryptProfilePayload,
+  loadEncryptedProfileFromSupabase,
+  saveEncryptedProfileToSupabase,
+  type EncryptedProfileEnvelope,
+} from "@/lib/profile-vault";
+
+export type CitizenProfileData = {
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  embg: string;
+  citizenship: string;
+  occupation: string;
+  street: string;
+  houseNumber: string;
+  entrance: string;
+  apartment: string;
+  address: string;
+  city: string;
+  postalCode: string;
+  municipality: string;
+  country: string;
+  phone: string;
+  email: string;
+  website: string;
+  companyName: string;
+  shortName: string;
+  companyStreet: string;
+  companyHouseNumber: string;
+  companyCity: string;
+  companyMunicipality: string;
+  companyAddress: string;
+  nkdCode: string;
+  activity: string;
+  foundingCapital: string;
+  capitalCurrency: string;
+  bankName: string;
+  bankAccount: string;
+  accountantName: string;
+  accountantEmbg: string;
+  coFounders: string;
+  coFounderEmbg: string;
+  coFounderShare: string;
+  estimatedTurnover: string;
+  startDate: string;
+  facilityType: string;
+  facilitySizeM2: string;
+  facilityCapacity: string;
+  taxNumberEdb: string;
+  companyEmbs: string;
+  changeDescription: string;
+};
+
+export type BusinessSectorPresetId = "bakery-food" | "it-services" | "retail-trade";
+
+export const PROFILE_DISPLAY_FIELDS: {
+  key: keyof CitizenProfileData;
+  label: string;
+  sensitive?: boolean | undefined;
+}[] = [
+  { key: "fullName", label: "Име и презиме" },
+  { key: "embg", label: "ЕМБГ", sensitive: true },
+  { key: "address", label: "Адреса на живеење" },
+  { key: "city", label: "Град" },
+  { key: "municipality", label: "Општина" },
+  { key: "phone", label: "Телефон" },
+  { key: "email", label: "Е-пошта" },
+  { key: "occupation", label: "Занимање" },
+  { key: "companyName", label: "Назив на бизнис" },
+  { key: "companyAddress", label: "Адреса на седиште" },
+  { key: "activity", label: "Дејност" },
+  { key: "bankName", label: "Деловна банка" },
+];
+
+export const SECTOR_PROFILE_DEFAULTS: Record<
+  BusinessSectorPresetId,
+  Pick<
+    CitizenProfileData,
+    | "nkdCode"
+    | "activity"
+    | "facilityType"
+    | "facilitySizeM2"
+    | "facilityCapacity"
+  >
+> = {
+  "bakery-food": {
+    nkdCode: "10.71",
+    activity: "Производство на леб; производство на свежи печива и слатки",
+    facilityType: "Пекара — производствен и продажен објект",
+    facilitySizeM2: "85 м²",
+    facilityCapacity: "450 единици дневно",
+  },
+  "it-services": {
+    nkdCode: "62.01",
+    activity: "Компјутерско програмирање и софтверски услуги",
+    facilityType: "Канцелариски простор",
+    facilitySizeM2: "55 м²",
+    facilityCapacity: "10 работни места",
+  },
+  "retail-trade": {
+    nkdCode: "47.19",
+    activity: "Трговија на мало во неспецијализирани продавници",
+    facilityType: "Малопродажен објект",
+    facilitySizeM2: "70 м²",
+    facilityCapacity: "Малопродажен салон",
+  },
+};
+
+export function normalizeProfileDerivatives(
+  input: Partial<CitizenProfileData>,
+): Partial<CitizenProfileData> {
+  const next: Partial<CitizenProfileData> = { ...input };
+  const full = (next.fullName ?? "").trim();
+  if (full && (!next.firstName || !next.lastName)) {
+    const parts = full.split(/\s+/);
+    if (!next.firstName && parts[0]) next.firstName = parts[0];
+    if (!next.lastName && parts.length > 1) next.lastName = parts.slice(1).join(" ");
+  } else if (!full && (next.firstName || next.lastName)) {
+    next.fullName = `${next.firstName ?? ""} ${next.lastName ?? ""}`.trim();
+  }
+
+  if (next.companyName && !next.shortName) {
+    next.shortName = next.companyName;
+  }
+  if (next.address && !next.street) {
+    const numSplit = /^(.*?)\s+(?:бр\.?\s*)?(\d+[А-Яа-яA-Za-z0-9/-]*)$/i.exec(next.address.trim());
+    if (numSplit?.[1] && numSplit[2]) {
+      next.street = numSplit[1].trim();
+      next.houseNumber = numSplit[2].trim();
+    } else {
+      next.street = next.address.trim();
+    }
+  }
+  if (next.companyAddress && !next.companyStreet) {
+    const numSplit = /^(.*?)\s+(?:бр\.?\s*)?(\d+[А-Яа-яA-Za-z0-9/-]*)$/i.exec(
+      next.companyAddress.trim(),
+    );
+    if (numSplit?.[1] && numSplit[2]) {
+      next.companyStreet = numSplit[1].trim();
+      next.companyHouseNumber = numSplit[2].trim();
+    } else {
+      next.companyStreet = next.companyAddress.trim();
+    }
+  }
+  if (next.city && !next.companyCity) next.companyCity = next.city;
+  if (next.municipality && !next.companyMunicipality) next.companyMunicipality = next.municipality;
+
+  return next;
+}
+
+export function buildSectorPreviewProfile(
+  sector: BusinessSectorPresetId,
+  customOverrides?: Partial<CitizenProfileData>,
+): Partial<CitizenProfileData> {
+  return normalizeProfileDerivatives({
+    ...SECTOR_PROFILE_DEFAULTS[sector],
+    ...customOverrides,
+  });
+}
+
+type CitizenProfileContextValue = {
+  user: User | null;
+  authReady: boolean;
+  profile: Partial<CitizenProfileData>;
+  vaultLocked: boolean;
+  profileDialogOpen: boolean;
+  avatarPulse: boolean;
+  setProfileDialogOpen: (open: boolean) => void;
+  sendEmailOtp: (email: string) => Promise<{ error?: string | undefined }>;
+  verifyEmailOtp: (email: string, code: string, vaultPin: string) => Promise<{ error?: string | undefined }>;
+  signInWithEmailPassword: (
+    email: string,
+    password: string,
+    mode: "signin" | "signup",
+  ) => Promise<{ error?: string | undefined; needsEmailConfirm?: boolean | undefined }>;
+  unlockVaultWithPin: (pin: string) => Promise<{ error?: string | undefined }>;
+  saveProfileFields: (fields: Partial<CitizenProfileData>) => Promise<{ savedEncrypted: boolean }>;
+  deleteProfileField: (key: keyof CitizenProfileData) => Promise<void>;
+  clearAllProfileData: () => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+const CitizenProfileContext = createContext<CitizenProfileContextValue | null>(null);
+
+export function CitizenProfileProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [profile, setProfile] = useState<Partial<CitizenProfileData>>({});
+  const [vaultSecret, setVaultSecret] = useState<string>("");
+  const [lockedEnvelope, setLockedEnvelope] = useState<EncryptedProfileEnvelope | null>(null);
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const [avatarPulse, setAvatarPulse] = useState(false);
+
+  const triggerAvatarPulse = useCallback(() => {
+    setAvatarPulse(true);
+    setTimeout(() => setAvatarPulse(false), 1200);
+  }, []);
+
+  // Hydrate Supabase Auth session on mount
+  useEffect(() => {
+    let mounted = true;
+    try {
+      void supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          if (!mounted) return;
+          setUser(data.session?.user ?? null);
+          setAuthReady(true);
+        })
+        .catch(() => {
+          if (mounted) setAuthReady(true);
+        });
+
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!mounted) return;
+        setUser(session?.user ?? null);
+      });
+
+      return () => {
+        mounted = false;
+        sub.subscription.unsubscribe();
+      };
+    } catch {
+      setAuthReady(true);
+      return () => {
+        mounted = false;
+      };
+    }
+  }, []);
+
+  // Load encrypted profile envelope whenever authenticated user changes
+  useEffect(() => {
+    let cancelled = false;
+    if (!user) {
+      setLockedEnvelope(null);
+      return;
+    }
+
+    void (async () => {
+      const env = await loadEncryptedProfileFromSupabase(user.id);
+      if (cancelled) return;
+      if (!env) {
+        setLockedEnvelope(null);
+        if (user.email) {
+          setProfile((prev) => (prev.email ? prev : { ...prev, email: user.email! }));
+        }
+        return;
+      }
+
+      if (vaultSecret) {
+        try {
+          const decrypted = await decryptProfilePayload(env, vaultSecret);
+          if (!cancelled) {
+            setProfile((prev) => normalizeProfileDerivatives({ ...decrypted, ...prev }));
+            setLockedEnvelope(null);
+          }
+          return;
+        } catch {
+          // Secret mismatch -> require PIN unlock
+        }
+      }
+      setLockedEnvelope(env);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, vaultSecret]);
+
+  const persistMerged = useCallback(
+    async (
+      nextProfile: Partial<CitizenProfileData>,
+      explicitSecret?: string,
+      explicitUser?: User | null,
+    ): Promise<boolean> => {
+      const activeUser = explicitUser !== undefined ? explicitUser : user;
+      const activeSecret = explicitSecret || vaultSecret || (activeUser ? activeUser.id : "");
+      if (!activeUser || !activeSecret) return false;
+
+      const envelope = await encryptProfilePayload(nextProfile, activeSecret);
+      await saveEncryptedProfileToSupabase(activeUser.id, envelope);
+      return true;
+    },
+    [user, vaultSecret],
+  );
+
+  const sendEmailOtp = useCallback(async (email: string) => {
+    const trimmed = email.trim();
+    if (!trimmed) return { error: "Внесете важечка е-пошта." };
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: trimmed,
+        options: { shouldCreateUser: true },
+      });
+      if (error) return { error: error.message };
+      return {};
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : "Грешка при испраќање код." };
+    }
+  }, []);
+
+  const verifyEmailOtp = useCallback(
+    async (email: string, code: string, vaultPin: string) => {
+      const trimmedEmail = email.trim();
+      const trimmedCode = code.trim();
+      const pin = vaultPin.trim();
+      if (!trimmedCode) return { error: "Внесете го кодот од е-поштата." };
+      if (pin.length < 4) return { error: "Поставете ПИН за енкрипција (најмалку 4 знаци)." };
+
+      try {
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: trimmedEmail,
+          token: trimmedCode,
+          type: "email",
+        });
+        if (error) return { error: error.message };
+
+        setVaultSecret(pin);
+        if (data.user) {
+          setUser(data.user);
+          const existingEnv = await loadEncryptedProfileFromSupabase(data.user.id);
+          if (existingEnv) {
+            try {
+              const dec = await decryptProfilePayload(existingEnv, pin);
+              const merged = normalizeProfileDerivatives({ ...dec, ...profile, email: trimmedEmail });
+              setProfile(merged);
+              setLockedEnvelope(null);
+              await persistMerged(merged, pin, data.user);
+            } catch {
+              setLockedEnvelope(existingEnv);
+              return { error: "Погрешен ПИН за постоечкиот енкриптиран профил." };
+            }
+          } else {
+            const merged = normalizeProfileDerivatives({ ...profile, email: trimmedEmail });
+            setProfile(merged);
+            await persistMerged(merged, pin, data.user);
+          }
+        }
+        triggerAvatarPulse();
+        return {};
+      } catch (err) {
+        return { error: err instanceof Error ? err.message : "Неуспешна верификација." };
+      }
+    },
+    [persistMerged, profile, triggerAvatarPulse],
+  );
+
+  const signInWithEmailPassword = useCallback(
+    async (email: string, password: string, mode: "signin" | "signup") => {
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail || password.length < 6) {
+        return { error: "Внесете е-пошта и лозинка од најмалку 6 знаци." };
+      }
+      try {
+        const result =
+          mode === "signup"
+            ? await supabase.auth.signUp({ email: trimmedEmail, password })
+            : await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
+
+        if (result.error) return { error: result.error.message };
+        if (mode === "signup" && result.data.user && !result.data.session) {
+          return { needsEmailConfirm: true };
+        }
+
+        // Derive client-side AES-256-GCM encryption key directly from password in browser RAM!
+        setVaultSecret(password);
+        if (result.data.user) {
+          setUser(result.data.user);
+          const existingEnv = await loadEncryptedProfileFromSupabase(result.data.user.id);
+          if (existingEnv) {
+            try {
+              const dec = await decryptProfilePayload(existingEnv, password);
+              const merged = normalizeProfileDerivatives({ ...dec, ...profile, email: trimmedEmail });
+              setProfile(merged);
+              setLockedEnvelope(null);
+              await persistMerged(merged, password, result.data.user);
+            } catch {
+              setLockedEnvelope(existingEnv);
+            }
+          } else {
+            const merged = normalizeProfileDerivatives({ ...profile, email: trimmedEmail });
+            setProfile(merged);
+            await persistMerged(merged, password, result.data.user);
+          }
+        }
+        triggerAvatarPulse();
+        return {};
+      } catch (err) {
+        return { error: err instanceof Error ? err.message : "Најавата не успеа." };
+      }
+    },
+    [persistMerged, profile, triggerAvatarPulse],
+  );
+
+  const unlockVaultWithPin = useCallback(
+    async (pin: string) => {
+      if (!lockedEnvelope) return {};
+      try {
+        const dec = await decryptProfilePayload(lockedEnvelope, pin.trim());
+        setVaultSecret(pin.trim());
+        setProfile((prev) => normalizeProfileDerivatives({ ...dec, ...prev }));
+        setLockedEnvelope(null);
+        triggerAvatarPulse();
+        return {};
+      } catch {
+        return { error: "Погрешен ПИН / лозинка за декрипција." };
+      }
+    },
+    [lockedEnvelope, triggerAvatarPulse],
+  );
+
+  const saveProfileFields = useCallback(
+    async (fields: Partial<CitizenProfileData>) => {
+      const merged = normalizeProfileDerivatives({ ...profile, ...fields });
+      setProfile(merged);
+      triggerAvatarPulse();
+
+      if (user) {
+        const saved = await persistMerged(merged);
+        return { savedEncrypted: saved };
+      }
+      return { savedEncrypted: false };
+    },
+    [persistMerged, profile, triggerAvatarPulse, user],
+  );
+
+  const deleteProfileField = useCallback(
+    async (key: keyof CitizenProfileData) => {
+      const next = { ...profile };
+      delete next[key];
+      if (key === "fullName") {
+        delete next.firstName;
+        delete next.lastName;
+      }
+      setProfile(next);
+      if (user) {
+        await persistMerged(next);
+      }
+    },
+    [persistMerged, profile, user],
+  );
+
+  const clearAllProfileData = useCallback(async () => {
+    setProfile({});
+    setLockedEnvelope(null);
+    if (user) {
+      await deleteEncryptedProfileFromSupabase(user.id);
+    }
+  }, [user]);
+
+  const signOut = useCallback(async () => {
+    setProfile({});
+    setVaultSecret("");
+    setLockedEnvelope(null);
+    setUser(null);
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore offline signout error
+    }
+  }, []);
+
+  const value = useMemo<CitizenProfileContextValue>(
+    () => ({
+      user,
+      authReady,
+      profile,
+      vaultLocked: Boolean(lockedEnvelope),
+      profileDialogOpen,
+      avatarPulse,
+      setProfileDialogOpen,
+      sendEmailOtp,
+      verifyEmailOtp,
+      signInWithEmailPassword,
+      unlockVaultWithPin,
+      saveProfileFields,
+      deleteProfileField,
+      clearAllProfileData,
+      signOut,
+    }),
+    [
+      user,
+      authReady,
+      profile,
+      lockedEnvelope,
+      profileDialogOpen,
+      avatarPulse,
+      sendEmailOtp,
+      verifyEmailOtp,
+      signInWithEmailPassword,
+      unlockVaultWithPin,
+      saveProfileFields,
+      deleteProfileField,
+      clearAllProfileData,
+      signOut,
+    ],
+  );
+
+  return <CitizenProfileContext.Provider value={value}>{children}</CitizenProfileContext.Provider>;
+}
+
+const FALLBACK_CONTEXT: CitizenProfileContextValue = {
+  user: null,
+  authReady: true,
+  profile: {},
+  vaultLocked: false,
+  profileDialogOpen: false,
+  avatarPulse: false,
+  setProfileDialogOpen: () => {},
+  sendEmailOtp: async () => ({}),
+  verifyEmailOtp: async () => ({}),
+  signInWithEmailPassword: async () => ({}),
+  unlockVaultWithPin: async () => ({}),
+  saveProfileFields: async () => ({ savedEncrypted: false }),
+  deleteProfileField: async () => {},
+  clearAllProfileData: async () => {},
+  signOut: async () => {},
+};
+
+export function useCitizenProfile(): CitizenProfileContextValue {
+  return useContext(CitizenProfileContext) ?? FALLBACK_CONTEXT;
+}

@@ -5,6 +5,8 @@ import { Chat } from "@/components/Chat";
 import { Topics } from "@/components/Topics";
 import { LifeEventSelector, LifeEventWorkspace } from "@/components/LifeEventWorkspace";
 import { getLifeEvent, type LifeEventId } from "@/lib/life-events";
+import { CitizenProfileProvider } from "@/lib/citizen-profile";
+import { ProfileMenu } from "@/components/ProfileMenu";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -34,13 +36,17 @@ function Index() {
   const [lifeEventId, setLifeEventId] = useState<LifeEventId | null>(null);
 
   return (
-    <div className="min-h-screen">
-      <header className="site-header border-b border-border">
-        <div className="mx-auto flex max-w-6xl items-center gap-2 px-6 py-4">
-          <Landmark className="h-6 w-6 text-primary" />
-          <span className="font-serif text-xl font-bold">CivicAI</span>
-        </div>
-      </header>
+    <CitizenProfileProvider>
+      <div className="min-h-screen">
+        <header className={`site-header border-b border-border ${lifeEventId === "nov-biznis" ? "hidden" : ""}`}>
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-6 py-3.5">
+            <div className="flex items-center gap-2">
+              <Landmark className="h-6 w-6 text-primary" />
+              <span className="font-serif text-xl font-bold">CivicAI</span>
+            </div>
+            <ProfileMenu />
+          </div>
+        </header>
 
       <main className={`home-content mx-auto max-w-6xl gap-10 px-6 py-10 lg:grid-cols-[1fr_1.4fr] ${lifeEventId ? "hidden" : "grid"}`}>
         <section className="min-w-0">
@@ -71,7 +77,8 @@ function Index() {
 
         <Chat preset={preset} onBusyChange={setBusy} onLifeEvent={setLifeEventId} />
       </main>
-      <LifeEventWorkspace event={getLifeEvent(lifeEventId)} onClose={() => setLifeEventId(null)} />
-    </div>
+        <LifeEventWorkspace event={getLifeEvent(lifeEventId)} onClose={() => setLifeEventId(null)} />
+      </div>
+    </CitizenProfileProvider>
   );
 }
