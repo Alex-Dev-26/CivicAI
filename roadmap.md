@@ -16,3 +16,10 @@
 - [x] Add local citizen wallet, progress tracking, batch previews, print and HTML export.
 - [x] Update beginner documentation and verify privacy, forms and real chat flows.
 - [x] Replace yellow hover highlights with softer, friendly interaction feedback.
+
+# Approved studio and profile plan
+- [ ] Polish studio navigation, document strip, exclusive choices and 13-cell EMBG editing.
+- [ ] Add current/all A4 export, document questions and selection quoting.
+- [ ] Add dynamic reviewed profile sections, local access and secure locked-vault handling.
+- [ ] Add frontend read-aloud fallback and a capability-gated restricted image reader.
+- [ ] Update documentation, run tests and verify the preview, then commit on Alex’s branch.

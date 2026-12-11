@@ -30,6 +30,7 @@ export function Chat({
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [multimodalError, setMultimodalError] = useState<string | null>(null);
+  const [profileUpdates, setProfileUpdates] = useState<NonNullable<CivicAnswer["profile_updates"]>>([]);
   const [latestRawMessage, setLatestRawMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -44,6 +45,7 @@ export function Chat({
     const trimmedRaw = rawQuestion.trim();
     if (!trimmedRaw || loading) return;
     setLatestRawMessage(trimmedRaw);
+    setProfileUpdates([]);
     const question = sanitizeCitizenText(trimmedRaw);
     if (!question) return;
 
@@ -62,6 +64,7 @@ export function Chat({
     try {
       const answer = await ask({ data: { question, history } });
       setMessages((prev) => [...prev, { role: "assistant", answer }]);
+      setProfileUpdates(answer.profile_updates ?? []);
     } catch (err) {
       const text = err instanceof Error ? err.message : "Нешто тргна наопаку.";
       setMessages((prev) => [...prev, { role: "error", text }]);
@@ -126,7 +129,7 @@ export function Chat({
         <div ref={bottomRef} />
       </div>
 
-      <ProfileSavePrompt latestRawMessage={latestRawMessage} />
+      <ProfileSavePrompt latestRawMessage={latestRawMessage} profileUpdates={profileUpdates} />
       <PrivacyShieldBadge text={input} />
       {multimodalError && (
         <p role="alert" className="px-3 py-1.5 text-xs text-destructive">

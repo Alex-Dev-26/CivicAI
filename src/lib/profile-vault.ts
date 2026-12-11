@@ -1,6 +1,5 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import type { ProfileSection } from "@/lib/profile-sections";
 import type { CitizenProfileData } from "@/lib/citizen-profile";
 
 export type EncryptedProfileEnvelope = {
@@ -9,42 +8,6 @@ export type EncryptedProfileEnvelope = {
   salt: string;
   updated_at?: string | undefined;
 };
-
-type CitizenProfilesTable = {
-  Row: {
-    user_id: string;
-    ciphertext: string;
-    iv: string;
-    salt: string;
-    updated_at: string;
-  };
-  Insert: {
-    user_id: string;
-    ciphertext: string;
-    iv: string;
-    salt: string;
-    updated_at?: string | undefined;
-  };
-  Update: {
-    ciphertext?: string | undefined;
-    iv?: string | undefined;
-    salt?: string | undefined;
-    updated_at?: string | undefined;
-  };
-  Relationships: [];
-};
-
-type ExtendedDatabase = Omit<Database, "public"> & {
-  public: Omit<Database["public"], "Tables"> & {
-    Tables: Database["public"]["Tables"] & {
-      citizen_profiles: CitizenProfilesTable;
-    };
-  };
-};
-
-function typedProfilesClient(): SupabaseClient<ExtendedDatabase> {
-  return supabase as unknown as SupabaseClient<ExtendedDatabase>;
-}
 
 const PBKDF2_ITERATIONS = 100_000;
 const ENCRYPTED_MIRROR_PREFIX = "civicai_enc_vault_v1:";
@@ -97,7 +60,7 @@ async function deriveAesGcmKey(
  * Returns only Base64 ciphertext, IV, and PBKDF2 salt — zero plaintext leaves the browser.
  */
 export async function encryptProfilePayload(
-  data: Partial<CitizenProfileData>,
+  data: Partial<CitizenProfileData> & { sections?: ProfileSection[] },
   secret: string,
 ): Promise<EncryptedProfileEnvelope> {
   if (!secret) {
@@ -126,7 +89,7 @@ export async function encryptProfilePayload(
 export async function decryptProfilePayload(
   envelope: EncryptedProfileEnvelope,
   secret: string,
-): Promise<Partial<CitizenProfileData>> {
+): Promise<Partial<CitizenProfileData> & { sections?: ProfileSection[] }> {
   const salt = base64ToBytes(envelope.salt);
   const iv = base64ToBytes(envelope.iv);
   const ciphertext = base64ToBytes(envelope.ciphertext);
@@ -139,7 +102,14 @@ export async function decryptProfilePayload(
   const json = new TextDecoder().decode(decryptedBuffer);
   const parsed: unknown = JSON.parse(json);
   if (!parsed || typeof parsed !== "object") return {};
-  return parsed as Partial<CitizenProfileData>;
+  return parsed as Partial<CitizenProfileData> & { sections?: ProfileSection[] };
+}
+
+/** Read-only recovery for old envelopes. New writes always use the citizen's PIN/password. */
+export async function decryptProfileWithLegacyRecovery(envelope: EncryptedProfileEnvelope, secret: string, ownerId: string) {
+  if (!secret.trim()) throw new Error("Missing encryption secret");
+  try { return await decryptProfilePayload(envelope, secret); }
+  catch { return await decryptProfilePayload(envelope, ownerId); }
 }
 
 function writeEncryptedMirror(userId: string, envelope: EncryptedProfileEnvelope | null): void {
@@ -179,7 +149,7 @@ export async function saveEncryptedProfileToSupabase(
   writeEncryptedMirror(userId, record);
 
   try {
-    const client = typedProfilesClient();
+    const client = supabase;
     const { error } = await client.from("citizen_profiles").upsert(
       {
         user_id: userId,
@@ -203,7 +173,7 @@ export async function loadEncryptedProfileFromSupabase(
   userId: string,
 ): Promise<EncryptedProfileEnvelope | null> {
   try {
-    const client = typedProfilesClient();
+    const client = supabase;
     const { data, error } = await client
       .from("citizen_profiles")
       .select("ciphertext, iv, salt, updated_at")
@@ -230,7 +200,7 @@ export async function loadEncryptedProfileFromSupabase(
 export async function deleteEncryptedProfileFromSupabase(userId: string): Promise<void> {
   writeEncryptedMirror(userId, null);
   try {
-    const client = typedProfilesClient();
+    const client = supabase;
     await client.from("citizen_profiles").delete().eq("user_id", userId);
   } catch {
     // Ignore network error after clearing mirror

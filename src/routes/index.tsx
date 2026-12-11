@@ -44,7 +44,7 @@ function Index() {
               <Landmark className="h-6 w-6 text-primary" />
               <span className="font-serif text-xl font-bold">CivicAI</span>
             </div>
-            <ProfileMenu />
+            {!lifeEventId && <ProfileMenu />}
           </div>
         </header>
 

@@ -51,6 +51,7 @@ describe("MultimodalControls health gate", () => {
 
 describe("TtsSpeakButton", () => {
   it("requests speech for the answer text and plays the returned audio", async () => {
+    mocks.checkMultimodalHealth.mockResolvedValue({ status: "ok", mode: "mock", capabilities: ["tts"] });
     mocks.synthesizeSpeech.mockResolvedValue(new Blob(["audio"], { type: "audio/wav" }));
     const play = vi.fn().mockResolvedValue(undefined);
     class FakeAudio {
@@ -76,6 +77,7 @@ describe("TtsSpeakButton", () => {
   });
 
   it("shows an error when TTS is unavailable", async () => {
+    mocks.checkMultimodalHealth.mockResolvedValue(null);
     mocks.synthesizeSpeech.mockRejectedValue(new Error("Мултимодалниот сервис не е достапен."));
     render(<TtsSpeakButton text="Здраво" />);
     fireEvent.click(screen.getByRole("button", { name: /Прочитај наглас/ }));
@@ -83,5 +85,20 @@ describe("TtsSpeakButton", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("TTS не е достапен.");
     });
+  });
+});
+
+describe("Macedonian browser voice fallback", () => {
+  it("uses a Macedonian voice when the sidecar is offline instead of playing local silence", async () => {
+    mocks.checkMultimodalHealth.mockResolvedValue({ status: "ok", mode: "local", capabilities: ["tts"] });
+    mocks.synthesizeSpeech.mockClear();
+    const speak = vi.fn();
+    const voice = { lang: "mk-MK", name: "Test Macedonian" };
+    vi.stubGlobal("speechSynthesis", { getVoices: () => [voice], speak, cancel: vi.fn() });
+    vi.stubGlobal("SpeechSynthesisUtterance", class { voice: unknown; lang = ""; constructor(public text: string) {} });
+    render(<TtsSpeakButton text="Здраво" />);
+    fireEvent.click(screen.getByRole("button", { name: "Прочитај наглас" }));
+    await waitFor(() => expect(speak).toHaveBeenCalledWith(expect.objectContaining({ text: "Здраво", voice, lang: "mk-MK" })));
+    expect(mocks.synthesizeSpeech).not.toHaveBeenCalled();
   });
 });

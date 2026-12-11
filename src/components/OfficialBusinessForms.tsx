@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Check } from "lucide-react";
+import { getExclusiveDocumentGroup } from "@/lib/document-controls";
 import type { BusinessEntityType } from "@/lib/business-wizard";
 import type { CitizenProfileData } from "@/lib/citizen-profile";
 import {
@@ -106,48 +107,47 @@ function ClickableEmbgBoxes({
   recentlyFilledKeys: ReadonlySet<keyof CitizenProfileData>;
   onChange: (key: keyof CitizenProfileData, value: string) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const committed = (values[fieldKey] ?? "").replace(/[^\d]/g, "").slice(0, 13);
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const committed = (values[fieldKey] ?? "").replace(/[^\d ]/g, "").slice(0, 13);
   const ghost = !committed ? (previewValues[fieldKey] ?? "").replace(/[^\d]/g, "").slice(0, 13) : "";
-  const displayStr = committed || ghost;
-  const isGhost = !committed && Boolean(ghost);
-  const isRecentlyFilled = recentlyFilledKeys.has(fieldKey);
-
+  function put(index: number, digit: string) {
+    const chars = Array.from({ length: 13 }, (_, i) => committed[i] ?? " ");
+    chars[index] = digit || " ";
+    onChange(fieldKey, chars.join("").trimEnd());
+  }
   return (
-    <div
-      onClick={() => inputRef.current?.focus()}
-      className={`relative inline-grid cursor-text grid-cols-13 overflow-hidden rounded-[2px] border-[1.5px] border-[#292524] bg-white ${
-        isRecentlyFilled ? "bg-emerald-50" : ""
-      }`}
-    >
-      {Array.from({ length: 13 }).map((_, idx) => {
-        const ch = displayStr[idx] ?? "";
-        return (
-          <span
-            key={idx}
-            className={`grid h-6 w-5 place-items-center border-r border-[#78716c]/50 font-mono text-xs last:border-r-0 sm:w-5.5 ${
-              committed
-                ? "font-bold text-[#18181b]"
-                : isGhost
-                  ? "italic text-[#78716c]/75"
-                  : "text-transparent"
-            }`}
-          >
-            {ch || " "}
-          </span>
-        );
-      })}
-      <input
-        ref={inputRef}
-        type="text"
-        inputMode="numeric"
-        maxLength={13}
-        aria-label={label}
-        data-field-state={committed ? "filled" : isGhost ? "ghost" : "empty"}
-        value={committed}
-        onChange={(e) => onChange(fieldKey, e.target.value.replace(/[^\d]/g, "").slice(0, 13))}
-        className="absolute inset-0 h-full w-full border-0 bg-transparent pl-1.5 font-mono text-xs text-transparent caret-[#18181b] shadow-none outline-none ring-0 selection:bg-transparent focus:border-0 focus:outline-none focus:ring-0"
-      />
+    <div role="group" aria-label={label} className="inline-flex rounded-sm border border-stone-800 bg-white">
+      {Array.from({ length: 13 }, (_, index) => (
+        <input key={index} ref={(el) => { refs.current[index] = el; }}
+          aria-label={`${label} — цифра ${index + 1}`} inputMode="numeric" maxLength={1}
+          value={committed[index]?.trim() ?? ""} placeholder={ghost[index] ?? ""}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => {
+            const digit = e.target.value.replace(/\D/g, "").slice(-1);
+            put(index, digit);
+            if (digit) refs.current[index + 1]?.focus();
+          }}
+          onPaste={(e) => {
+            e.preventDefault();
+            const digits = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 13);
+            if (!digits) return;
+            const chars = Array.from({ length: 13 }, (_, i) => committed[i] ?? " ");
+            const start = digits.length === 13 ? 0 : index;
+            for (let i = 0; i < digits.length && start + i < 13; i++) chars[start + i] = digits[i]!;
+            onChange(fieldKey, chars.join("").trimEnd());
+            refs.current[Math.min(start + digits.length, 12)]?.focus();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+              e.preventDefault(); refs.current[index + (e.key === "ArrowLeft" ? -1 : 1)]?.focus();
+            } else if (e.key === "Backspace") {
+              e.preventDefault();
+              if (committed[index]?.trim()) put(index, "");
+              else { put(Math.max(0, index - 1), ""); refs.current[index - 1]?.focus(); }
+            }
+          }}
+          className="h-6 w-5 min-w-0 border-0 border-r border-stone-400 bg-transparent p-0 text-center font-mono text-xs font-bold text-stone-900 outline-none last:border-r-0 placeholder:font-normal placeholder:text-stone-400 focus:bg-stone-100 sm:w-5.5" />
+      ))}
     </div>
   );
 }
@@ -174,9 +174,9 @@ function OfficialCheck({
   return (
     <button
       type="button"
-      role="checkbox"
+      role={getExclusiveDocumentGroup(checkKey) ? "radio" : "checkbox"}
       aria-checked={checked}
-      onClick={() => onToggle(checkKey, !checked)}
+      onClick={() => onToggle(checkKey, getExclusiveDocumentGroup(checkKey) ? true : !checked)}
       className="group inline-flex cursor-pointer select-none items-center gap-1.5 text-left text-[11.5px] font-medium text-[#292524]"
     >
       <span

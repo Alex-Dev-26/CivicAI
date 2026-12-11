@@ -33,6 +33,7 @@ import {
   searchDocuments,
   selectPromptDocs,
   verifyDraftAnswer,
+  validateRestrictedImage,
   type DraftAnswer,
 } from "../lib/civic-ai.functions";
 
@@ -238,41 +239,35 @@ describe("Conditional Audit-Only RVF", () => {
   });
 
   it("falls back to FALLBACK_MODEL on 503 high demand without retrying the overloaded model", async () => {
+    vi.stubEnv("RESEARCH_MODEL", "primary-test-model");
+    vi.stubEnv("VERIFY_MODEL", "verify-test-model");
+    vi.stubEnv("FALLBACK_MODEL", "fallback-test-model");
+    vi.resetModules();
+    const fresh = await import("../lib/civic-ai.functions");
     mocks.chat
       .mockRejectedValueOnce(new mocks.MockAPIError(503, "High demand"))
       .mockResolvedValueOnce({ choices: [{ message: { content: '{"summary":"OK"}' } }] });
 
-    const { response, usedModel } = await createDraftCompletion([
+    const { response, usedModel } = await fresh.createDraftCompletion([
       { role: "user", content: "Тест" },
     ]);
     expect(response.choices[0]?.message.content).toBe('{"summary":"OK"}');
-    expect(usedModel).toBe(FALLBACK_MODEL);
+    expect(usedModel).toBe(fresh.FALLBACK_MODEL);
     expect(mocks.chat).toHaveBeenCalledTimes(2);
-    expect(mocks.chat).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        model: RESEARCH_MODEL,
-        extra_body: {
-          google: {
-            thinking_config: {
-              thinking_level: RESEARCH_MODEL.includes("flash-lite") ? "minimal" : "low",
-            },
-          },
-        },
-      }),
-    );
-    expect(mocks.chat).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        model: FALLBACK_MODEL,
-        extra_body: {
-          google: {
-            thinking_config: {
-              thinking_level: FALLBACK_MODEL?.includes("flash-lite") ? "minimal" : "low",
-            },
-          },
-        },
-      }),
-    );
+    const expectedThinking = (model: string | undefined) => (process.env["LLM_BASE_URL"] ?? "").includes("googleapis.com")
+      ? { google: { thinking_config: { thinking_level: model?.includes("flash-lite") ? "minimal" : "low" } } }
+      : { chat_template_kwargs: { enable_thinking: false } };
+    expect(mocks.chat).toHaveBeenNthCalledWith(1, expect.objectContaining({ model: fresh.RESEARCH_MODEL, extra_body: expectedThinking(fresh.RESEARCH_MODEL) }));
+    expect(mocks.chat).toHaveBeenNthCalledWith(2, expect.objectContaining({ model: fresh.FALLBACK_MODEL, extra_body: expectedThinking(fresh.FALLBACK_MODEL) }));
+  });
+});
+
+describe("Restricted image privacy gate", () => {
+  it("rejects uploads without explicit non-personal confirmation", () => {
+    expect(() => validateRestrictedImage({ confirmedNonPersonal: false, image: "data:image/png;base64,YQ==" })).toThrow();
+    expect(validateRestrictedImage({ confirmedNonPersonal: true, image: "data:image/png;base64,YQ==" }).confirmedNonPersonal).toBe(true);
+  });
+  it("rejects URLs, unsupported formats and oversized image payloads", () => {
+    for (const image of ["https://example.org/private.png", "data:application/pdf;base64,YQ==", "data:image/png;base64," + "a".repeat(4_200_001)]) expect(() => validateRestrictedImage({ confirmedNonPersonal: true, image })).toThrow();
   });
 });

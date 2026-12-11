@@ -29,6 +29,9 @@ import {
   type CitizenProfileData,
 } from "@/lib/citizen-profile";
 
+import { RestrictedDocumentReader } from "@/components/RestrictedDocumentReader";
+import { ProfileSectionsEditor } from "@/components/ProfileSectionsEditor";
+
 function getInitials(fullName?: string, email?: string): string {
   const clean = (fullName ?? "").trim();
   if (clean) {
@@ -45,6 +48,7 @@ export function ProfileMenu() {
   const {
     user,
     profile,
+    sections,
     vaultLocked,
     profileDialogOpen,
     avatarPulse,
@@ -59,6 +63,7 @@ export function ProfileMenu() {
     signOut,
   } = useCitizenProfile();
 
+  const [localMode, setLocalMode] = useState(false);
   const [authMethod, setAuthMethod] = useState<"password" | "otp">("password");
   const [passwordMode, setPasswordMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -83,7 +88,7 @@ export function ProfileMenu() {
   );
 
   const initials = getInitials(profile.fullName, user?.email);
-  const hasSavedInfo = savedEntries.length > 0;
+  const hasSavedInfo = savedEntries.length > 0 || sections.length > 0;
 
   async function handlePasswordSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -178,17 +183,18 @@ export function ProfileMenu() {
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-serif text-xl">
-              {user ? "Мој профил" : "Најава на профил"}
+              {user || localMode || hasSavedInfo ? "Мој профил" : "Најава на профил"}
             </DialogTitle>
             <DialogDescription className="flex items-center gap-1.5 text-xs">
               <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-              <span>Сите зачувани податоци се целосно енкриптирани (AES-256-GCM во Supabase).</span>
+              <span>Без најава: само во меморијата до освежување. Со отклучен профил: енкриптирано зачувување во Lovable Cloud.</span>
             </DialogDescription>
           </DialogHeader>
 
           {/* 1. SIGNED OUT: Super Simple Email Login / Registration */}
-          {!user && (
+          {!user && !localMode && (
             <div className="space-y-4 pt-1">
+              <Button variant="outline" className="w-full" onClick={() => setLocalMode(true)}>Продолжи веднаш без чекање</Button>
               <div className="grid grid-cols-2 rounded-lg border border-border bg-muted/50 p-1 text-xs font-semibold">
                 <button
                   type="button"
@@ -325,7 +331,7 @@ export function ProfileMenu() {
               )}
 
               {authNotice && <p className="text-xs text-emerald-700">{authNotice}</p>}
-              {authError && <p className="text-xs text-destructive">{authError}</p>}
+              {authError && <p className="text-xs text-destructive">{authError.includes("Email signups are disabled") ? "Најавата со е-пошта е одбиена. Продолжете локално или проверете ги поставките за најава во Lovable Cloud." : authError}</p>}
             </div>
           )}
 
@@ -348,199 +354,18 @@ export function ProfileMenu() {
                   Отклучи
                 </Button>
               </div>
-              {authError && <p className="text-xs text-destructive">{authError}</p>}
+              {authError && <p className="text-xs text-destructive">{authError.includes("Email signups are disabled") ? "Најавата со е-пошта е одбиена. Продолжете локално или проверете ги поставките за најава во Lovable Cloud." : authError}</p>}
             </form>
           )}
 
-          {/* 3. USER INFORMATION SECTION ("Мои податоци") */}
-          {(user || hasSavedInfo) && (
-            <div className="mt-2 space-y-3 border-t border-border pt-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Мои податоци ({savedEntries.length})
-                </h3>
-                {user?.email && (
-                  <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-                )}
-              </div>
-
-              {savedEntries.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
-                  Немате зачувани податоци. Додајте поле подолу или кажете му ги на CivicAI во разговорот.
-                </p>
-              ) : (
-                <ul className="divide-y divide-border rounded-xl border border-border bg-background">
-                  {savedEntries.map((item) => {
-                    const rawVal = profile[item.key] ?? "";
-                    const isEmbg = item.sensitive;
-                    const displayVal =
-                      isEmbg && !showEmbg && rawVal.length === 13
-                        ? `${rawVal.slice(0, 4)}•••••••${rawVal.slice(11)}`
-                        : rawVal;
-
-                    return (
-                      <li key={item.key} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-                        <div className="min-w-0 flex-1">
-                          <span className="block text-[10.5px] text-muted-foreground">
-                            {item.label}
-                          </span>
-                          {editingKey === item.key ? (
-                            <div className="mt-1 flex items-center gap-1">
-                              <Input
-                                value={editingVal}
-                                onChange={(e) => setEditingVal(e.target.value)}
-                                className="h-7 text-xs"
-                                autoFocus
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") void commitInlineEdit(item.key);
-                                  if (e.key === "Escape") setEditingKey(null);
-                                }}
-                              />
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                className="h-7 w-7"
-                                onClick={() => void commitInlineEdit(item.key)}
-                              >
-                                <Check className="h-3.5 w-3.5 text-emerald-600" />
-                              </Button>
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                className="h-7 w-7"
-                                onClick={() => setEditingKey(null)}
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
-                          ) : (
-                            <span className="block truncate font-semibold text-foreground">
-                              {displayVal}
-                            </span>
-                          )}
-                        </div>
-
-                        {editingKey !== item.key && (
-                          <div className="flex shrink-0 items-center gap-0.5">
-                            {isEmbg && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7"
-                                onClick={() => setShowEmbg((v) => !v)}
-                                aria-label={showEmbg ? "Скриј ЕМБГ" : "Прикажи ЕМБГ"}
-                              >
-                                {showEmbg ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                              </Button>
-                            )}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7"
-                              aria-label={`Измени ${item.label}`}
-                              onClick={() => {
-                                setEditingKey(item.key);
-                                setEditingVal(rawVal);
-                              }}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-destructive"
-                              aria-label={`Избриши ${item.label}`}
-                              onClick={() => void deleteProfileField(item.key)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-
-              {/* Quick Add Field Pills */}
-              {emptyEntries.length > 0 && editingKey === null && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {emptyEntries.slice(0, 5).map((emptyField) => (
-                    <button
-                      key={emptyField.key}
-                      type="button"
-                      onClick={() => {
-                        setEditingKey(emptyField.key);
-                        setEditingVal("");
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-primary hover:text-primary"
-                    >
-                      <Plus className="h-3 w-3" /> {emptyField.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Add Field Inline Input when adding a brand new field */}
-              {editingKey && !savedEntries.some((s) => s.key === editingKey) && (
-                <div className="rounded-lg border border-border bg-muted/30 p-2.5">
-                  <span className="mb-1 block text-[11px] font-medium">
-                    {PROFILE_DISPLAY_FIELDS.find((f) => f.key === editingKey)?.label}
-                  </span>
-                  <div className="flex gap-1.5">
-                    <Input
-                      value={editingVal}
-                      onChange={(e) => setEditingVal(e.target.value)}
-                      className="h-8 text-xs"
-                      autoFocus
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void commitInlineEdit(editingKey);
-                        if (e.key === "Escape") setEditingKey(null);
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="h-8"
-                      onClick={() => void commitInlineEdit(editingKey)}
-                    >
-                      Зачувај
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                {hasSavedInfo && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void clearAllProfileData()}
-                    className="h-8 text-xs text-destructive hover:text-destructive"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Избриши ги сите податоци
-                  </Button>
-                )}
-                {user && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void signOut()}
-                    className="ml-auto h-8 text-xs"
-                  >
-                    <LogOut className="h-3.5 w-3.5" /> Одјава
-                  </Button>
-                )}
-              </div>
+          {(user || localMode || hasSavedInfo) && <div className="space-y-3 border-t border-border pt-3">
+            <ProfileSectionsEditor />
+            <RestrictedDocumentReader />
+            <div className="flex flex-wrap gap-2">
+              <Button variant="ghost" size="sm" className="text-destructive" onClick={() => void clearAllProfileData()}>Избриши ги сите податоци</Button>
+              {user ? <Button variant="outline" size="sm" onClick={() => void signOut()}>Одјава</Button> : <Button variant="ghost" size="sm" onClick={() => setLocalMode(false)}>Најава за зачувување</Button>}
             </div>
-          )}
+          </div>}
         </DialogContent>
       </Dialog>
     </>

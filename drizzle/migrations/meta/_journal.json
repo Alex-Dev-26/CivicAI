@@ -64,6 +64,13 @@
       "when": 1795487276057,
       "tag": "0008_scope_catalog_snapshot_downloads_to_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797017295012,
+      "tag": "0009_enable_encrypted_citizen_profiles",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Loader2, Lock, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCitizenProfile, type CitizenProfileData } from "@/lib/citizen-profile";
+import type { ProfileUpdate } from "@/lib/profile-sections";
 import {
   extractCitizenFieldsFromMessage,
   type ExtractedProfileChip,
@@ -12,13 +13,17 @@ import {
  * personal data (Name, EMBG, Address, Municipality, Phone, Email).
  * Runs 100% locally in the browser; cloud LLM still receives only sanitized [ЕМБГ_ЗАШТИТЕН].
  */
-export function ProfileSavePrompt({ latestRawMessage }: { latestRawMessage: string }) {
-  const { user, profile, saveProfileFields, setProfileDialogOpen } = useCitizenProfile();
+const NO_UPDATES: ProfileUpdate[] = [];
+export function ProfileSavePrompt({ latestRawMessage, profileUpdates = NO_UPDATES }: { latestRawMessage: string; profileUpdates?: ProfileUpdate[] }) {
+  const { user, vaultLocked, profile, saveProfileFields, saveProfileUpdates } = useCitizenProfile();
+  const [updates, setUpdates] = useState<ProfileUpdate[]>([]);
+  const [notice, setNotice] = useState("");
   const [pendingFields, setPendingFields] = useState<Partial<CitizenProfileData> | null>(null);
   const [chips, setChips] = useState<ExtractedProfileChip[]>([]);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
 
   useEffect(() => {
+    setPendingFields(null); setChips([]); setUpdates([]); setNotice(""); setSaveState("idle");
     if (!latestRawMessage.trim()) return;
     const extracted = extractCitizenFieldsFromMessage(latestRawMessage, profile);
     if (extracted.chips.length > 0) {
@@ -30,30 +35,21 @@ export function ProfileSavePrompt({ latestRawMessage }: { latestRawMessage: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latestRawMessage]);
 
-  if (!pendingFields || chips.length === 0) return null;
+  useEffect(() => { setUpdates(profileUpdates); setSaveState("idle"); }, [profileUpdates]);
+
+  if (chips.length === 0 && updates.length === 0 && saveState !== "saved") return null;
 
   async function handleConfirmSave() {
-    if (!pendingFields) return;
     setSaveState("saving");
-    await new Promise((resolve) => setTimeout(resolve, 360));
-    await saveProfileFields(pendingFields);
-    setSaveState("saved");
-
-    if (!user) {
-      // Prompt sign-in right after saving to session so it also encrypts into Supabase
-      setTimeout(() => {
-        setProfileDialogOpen(true);
-      }, 650);
-    }
-
-    setTimeout(() => {
-      setPendingFields(null);
-      setChips([]);
-      setSaveState("idle");
-    }, 1500);
+    try {
+      const encrypted = (await saveProfileUpdates(updates, pendingFields ?? {})).savedEncrypted;
+      setNotice(encrypted ? "Зачувано енкриптирано на вашиот профил." : "Зачувано само во меморијата на оваа страница; не е потврдено зачувување во Cloud.");
+      setPendingFields(null); setChips([]); setUpdates([]); setSaveState("saved");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Не успеа зачувувањето."); setSaveState("idle"); }
   }
 
   function handleDismiss() {
+    setUpdates([]);
     setPendingFields(null);
     setChips([]);
     setSaveState("idle");
@@ -70,7 +66,7 @@ export function ProfileSavePrompt({ latestRawMessage }: { latestRawMessage: stri
           <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-600 text-white">
             <Check className="h-3.5 w-3.5 stroke-[3]" />
           </span>
-          <span>Зачувано и енкриптирано на вашиот профил!</span>
+          <span>{notice}</span>
         </div>
       ) : (
         <>
@@ -97,14 +93,17 @@ export function ProfileSavePrompt({ latestRawMessage }: { latestRawMessage: stri
               >
                 <span className="text-muted-foreground">{chip.label}:</span>{" "}
                 <strong>{chip.displayValue}</strong>
+                <button type="button" aria-label={`Отфрли ${chip.label}`} onClick={() => { setChips((prev) => prev.filter((c) => c.key !== chip.key)); setPendingFields((prev) => { const next = { ...prev }; delete next[chip.key]; return next; }); }}> ×</button>
               </span>
             ))}
+            {updates.map((update, index) => <span key={`${update.label}-${index}`} className="rounded-lg border border-border bg-card p-2 text-xs">{update.section_title} — {update.label}: <strong>{update.value}</strong><button type="button" aria-label={`Отфрли ${update.label}`} onClick={() => setUpdates((prev) => prev.filter((_, i) => i !== index))}> ×</button></span>)}
           </div>
+          {notice && <p role="alert" className="mt-2 text-xs">{notice}</p>}
 
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1 text-[10.5px] text-muted-foreground">
               <Lock className="h-3 w-3 shrink-0 text-emerald-600" />
-              Напомена: Сите зачувани податоци се целосно енкриптирани (AES-256).
+              {user ? "Cloud зачувување само со отклучен профил (AES-256-GCM)." : "Без најава: само во меморијата до освежување."}
             </span>
 
             <div className="flex items-center gap-1.5">
@@ -122,7 +121,7 @@ export function ProfileSavePrompt({ latestRawMessage }: { latestRawMessage: stri
                 type="button"
                 size="sm"
                 onClick={() => void handleConfirmSave()}
-                disabled={saveState === "saving"}
+                disabled={saveState === "saving" || vaultLocked}
                 className="h-7 gap-1.5 rounded-full px-3.5 text-xs"
               >
                 {saveState === "saving" ? (

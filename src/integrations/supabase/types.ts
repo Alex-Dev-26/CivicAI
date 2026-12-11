@@ -21,6 +21,7 @@ export type Database = {
           imported_count: number
           request_id: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -32,6 +33,31 @@ export type Database = {
           id?: string
           imported_count?: number
           request_id?: number
+        }
+        Relationships: []
+      }
+      citizen_profiles: {
+        Row: {
+          ciphertext: string
+          iv: string
+          salt: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ciphertext: string
+          iv: string
+          salt: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ciphertext?: string
+          iv?: string
+          salt?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -50,6 +76,7 @@ export type Database = {
           title: string
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           content: string
@@ -58,7 +85,7 @@ export type Database = {
           embedding_model?: string | null
           id?: string
           is_active?: boolean
-          search_vector?: unknown
+          search_vector?: never
           source_name: string
           source_url: string
           title: string
@@ -72,7 +99,7 @@ export type Database = {
           embedding_model?: string | null
           id?: string
           is_active?: boolean
-          search_vector?: unknown
+          search_vector?: never
           source_name?: string
           source_url?: string
           title?: string

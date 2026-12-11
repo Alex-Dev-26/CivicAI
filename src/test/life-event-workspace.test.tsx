@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LifeEventWorkspace } from "@/components/LifeEventWorkspace";
 import { getLifeEvent } from "@/lib/life-events";
@@ -36,7 +37,7 @@ describe("Citizen workspace state", () => {
   });
 
   it("supports start picker opt-in VAT, sketch studio arrows, 2/5 indicator, borderless inputs, checkboxes, and split fill/clear pill", () => {
-    render(<LifeEventWorkspace event={getLifeEvent("nov-biznis")} onClose={vi.fn()} />);
+    render(<QueryClientProvider client={new QueryClient()}><LifeEventWorkspace event={getLifeEvent("nov-biznis")} onClose={vi.fn()} /></QueryClientProvider>);
 
     // 1. Start Picker: VAT (ДДВ-01) is opt-in (off by default); agree to include ДДВ-01
     expect(screen.getByLabelText("Што претставува секој вид на бизнис?")).toBeDefined();
@@ -66,7 +67,7 @@ describe("Citizen workspace state", () => {
     fireEvent.change(lastNameInput, { target: { value: "Стојановски" } });
     expect(lastNameInput).toHaveValue("Стојановски");
 
-    const agentCheckbox = screen.getByRole("checkbox", { name: /Регистрационен агент/ });
+    const agentCheckbox = screen.getByRole("radio", { name: /Регистрационен агент/ });
     expect(agentCheckbox).toHaveAttribute("aria-checked", "false");
     fireEvent.click(agentCheckbox);
     expect(agentCheckbox).toHaveAttribute("aria-checked", "true");

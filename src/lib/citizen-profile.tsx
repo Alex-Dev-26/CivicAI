@@ -11,12 +11,15 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import {
   decryptProfilePayload,
+  decryptProfileWithLegacyRecovery,
   deleteEncryptedProfileFromSupabase,
   encryptProfilePayload,
   loadEncryptedProfileFromSupabase,
   saveEncryptedProfileToSupabase,
   type EncryptedProfileEnvelope,
 } from "@/lib/profile-vault";
+
+import { mergeProfileUpdates, visibleProfileSections, type ProfileSection, type ProfileUpdate } from "@/lib/profile-sections";
 
 export type CitizenProfileData = {
   firstName: string;
@@ -176,6 +179,9 @@ type CitizenProfileContextValue = {
   user: User | null;
   authReady: boolean;
   profile: Partial<CitizenProfileData>;
+  sections: ProfileSection[];
+  saveProfileUpdates: (updates: ProfileUpdate[], localFields?: Partial<CitizenProfileData>) => Promise<{ savedEncrypted: boolean }>;
+  deleteProfileItem: (sectionId: string, itemId: string) => Promise<void>;
   vaultLocked: boolean;
   profileDialogOpen: boolean;
   avatarPulse: boolean;
@@ -200,6 +206,7 @@ export function CitizenProfileProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<Partial<CitizenProfileData>>({});
+  const [customSections, setCustomSections] = useState<ProfileSection[]>([]);
   const [vaultSecret, setVaultSecret] = useState<string>("");
   const [lockedEnvelope, setLockedEnvelope] = useState<EncryptedProfileEnvelope | null>(null);
   const [profileDialogOpen, setProfileDialogOpen] = useState(false);
@@ -263,7 +270,8 @@ export function CitizenProfileProvider({ children }: { children: ReactNode }) {
 
       if (vaultSecret) {
         try {
-          const decrypted = await decryptProfilePayload(env, vaultSecret);
+          const { sections = [], ...decrypted } = await decryptProfilePayload(env, vaultSecret);
+          setCustomSections(sections);
           if (!cancelled) {
             setProfile((prev) => normalizeProfileDerivatives({ ...decrypted, ...prev }));
             setLockedEnvelope(null);
@@ -286,16 +294,17 @@ export function CitizenProfileProvider({ children }: { children: ReactNode }) {
       nextProfile: Partial<CitizenProfileData>,
       explicitSecret?: string,
       explicitUser?: User | null,
+      sections = customSections,
     ): Promise<boolean> => {
       const activeUser = explicitUser !== undefined ? explicitUser : user;
-      const activeSecret = explicitSecret || vaultSecret || (activeUser ? activeUser.id : "");
+      const activeSecret = explicitSecret || vaultSecret;
       if (!activeUser || !activeSecret) return false;
 
-      const envelope = await encryptProfilePayload(nextProfile, activeSecret);
-      await saveEncryptedProfileToSupabase(activeUser.id, envelope);
-      return true;
+      const envelope = await encryptProfilePayload({ ...nextProfile, sections }, activeSecret);
+      const result = await saveEncryptedProfileToSupabase(activeUser.id, envelope);
+      return result.syncedRemote;
     },
-    [user, vaultSecret],
+    [user, vaultSecret, customSections],
   );
 
   const sendEmailOtp = useCallback(async (email: string) => {
@@ -335,11 +344,12 @@ export function CitizenProfileProvider({ children }: { children: ReactNode }) {
           const existingEnv = await loadEncryptedProfileFromSupabase(data.user.id);
           if (existingEnv) {
             try {
-              const dec = await decryptProfilePayload(existingEnv, pin);
+              const { sections = [], ...dec } = await decryptProfileWithLegacyRecovery(existingEnv, pin, data.user.id);
+              setCustomSections(sections);
               const merged = normalizeProfileDerivatives({ ...dec, ...profile, email: trimmedEmail });
               setProfile(merged);
               setLockedEnvelope(null);
-              await persistMerged(merged, pin, data.user);
+              await persistMerged(merged, pin, data.user, sections);
             } catch {
               setLockedEnvelope(existingEnv);
               return { error: "Погрешен ПИН за постоечкиот енкриптиран профил." };
@@ -383,11 +393,12 @@ export function CitizenProfileProvider({ children }: { children: ReactNode }) {
           const existingEnv = await loadEncryptedProfileFromSupabase(result.data.user.id);
           if (existingEnv) {
             try {
-              const dec = await decryptProfilePayload(existingEnv, password);
+              const { sections = [], ...dec } = await decryptProfileWithLegacyRecovery(existingEnv, password, result.data.user.id);
+              setCustomSections(sections);
               const merged = normalizeProfileDerivatives({ ...dec, ...profile, email: trimmedEmail });
               setProfile(merged);
               setLockedEnvelope(null);
-              await persistMerged(merged, password, result.data.user);
+              await persistMerged(merged, password, result.data.user, sections);
             } catch {
               setLockedEnvelope(existingEnv);
             }
@@ -408,23 +419,29 @@ export function CitizenProfileProvider({ children }: { children: ReactNode }) {
 
   const unlockVaultWithPin = useCallback(
     async (pin: string) => {
-      if (!lockedEnvelope) return {};
+      if (!lockedEnvelope) {
+        if (pin.trim().length < 4) return { error: "ПИН мора да има најмалку 4 знаци." };
+        setVaultSecret(pin.trim()); return {};
+      }
       try {
-        const dec = await decryptProfilePayload(lockedEnvelope, pin.trim());
+        const { sections = [], ...dec } = await decryptProfileWithLegacyRecovery(lockedEnvelope, pin.trim(), user!.id);
+        setCustomSections(sections);
         setVaultSecret(pin.trim());
         setProfile((prev) => normalizeProfileDerivatives({ ...dec, ...prev }));
         setLockedEnvelope(null);
+        await persistMerged(dec, pin.trim(), user, sections);
         triggerAvatarPulse();
         return {};
       } catch {
         return { error: "Погрешен ПИН / лозинка за декрипција." };
       }
     },
-    [lockedEnvelope, triggerAvatarPulse],
+    [lockedEnvelope, triggerAvatarPulse, user, persistMerged],
   );
 
   const saveProfileFields = useCallback(
     async (fields: Partial<CitizenProfileData>) => {
+      if (user && (!vaultSecret || lockedEnvelope)) throw new Error("Отклучете го профилот пред зачувување.");
       const merged = normalizeProfileDerivatives({ ...profile, ...fields });
       setProfile(merged);
       triggerAvatarPulse();
@@ -435,27 +452,49 @@ export function CitizenProfileProvider({ children }: { children: ReactNode }) {
       }
       return { savedEncrypted: false };
     },
-    [persistMerged, profile, triggerAvatarPulse, user],
+    [persistMerged, profile, triggerAvatarPulse, user, vaultSecret, lockedEnvelope],
   );
 
   const deleteProfileField = useCallback(
     async (key: keyof CitizenProfileData) => {
+      if (user && (!vaultSecret || lockedEnvelope)) throw new Error("Отклучете го профилот пред промени.");
       const next = { ...profile };
       delete next[key];
       if (key === "fullName") {
         delete next.firstName;
         delete next.lastName;
       }
+      const sections = customSections.map((s) => ({ ...s, items: s.items.filter((i) => i.fieldKey !== key) }));
+      setCustomSections(sections);
       setProfile(next);
       if (user) {
-        await persistMerged(next);
+        await persistMerged(next, undefined, undefined, sections);
       }
     },
-    [persistMerged, profile, user],
+    [persistMerged, profile, user, vaultSecret, lockedEnvelope, customSections],
   );
+
+  const saveProfileUpdates = useCallback(async (updates: ProfileUpdate[], localFields: Partial<CitizenProfileData> = {}) => {
+    if (user && (!vaultSecret || lockedEnvelope)) throw new Error("Отклучете го профилот пред зачувување.");
+    const sections = mergeProfileUpdates(customSections, updates);
+    const fields = Object.fromEntries(updates.filter((u) => u.field_key).map((u) => [u.field_key, u.value]));
+    const merged = normalizeProfileDerivatives({ ...profile, ...localFields, ...fields });
+    setCustomSections(sections); setProfile(merged); triggerAvatarPulse();
+    return { savedEncrypted: await persistMerged(merged, undefined, undefined, sections) };
+  }, [user, vaultSecret, lockedEnvelope, customSections, profile, persistMerged, triggerAvatarPulse]);
+
+  const deleteProfileItem = useCallback(async (sectionId: string, itemId: string) => {
+    const item = visibleProfileSections(profile, customSections).find((s) => s.id === sectionId)?.items.find((i) => i.id === itemId);
+    if (item?.fieldKey) { await deleteProfileField(item.fieldKey); return; }
+    if (user && (!vaultSecret || lockedEnvelope)) throw new Error("Отклучете го профилот пред промени.");
+    const sections = customSections.map((s) => s.id === sectionId ? { ...s, items: s.items.filter((i) => i.id !== itemId) } : s);
+    setCustomSections(sections);
+    await persistMerged(profile, undefined, undefined, sections);
+  }, [profile, customSections, deleteProfileField, user, vaultSecret, lockedEnvelope, persistMerged]);
 
   const clearAllProfileData = useCallback(async () => {
     setProfile({});
+    setCustomSections([]);
     setLockedEnvelope(null);
     if (user) {
       await deleteEncryptedProfileFromSupabase(user.id);
@@ -464,6 +503,7 @@ export function CitizenProfileProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     setProfile({});
+    setCustomSections([]);
     setVaultSecret("");
     setLockedEnvelope(null);
     setUser(null);
@@ -479,7 +519,9 @@ export function CitizenProfileProvider({ children }: { children: ReactNode }) {
       user,
       authReady,
       profile,
-      vaultLocked: Boolean(lockedEnvelope),
+      sections: visibleProfileSections(profile, customSections),
+      saveProfileUpdates, deleteProfileItem,
+      vaultLocked: Boolean(user && (lockedEnvelope || !vaultSecret)),
       profileDialogOpen,
       avatarPulse,
       setProfileDialogOpen,
@@ -496,6 +538,7 @@ export function CitizenProfileProvider({ children }: { children: ReactNode }) {
       user,
       authReady,
       profile,
+      customSections, saveProfileUpdates, deleteProfileItem, vaultSecret,
       lockedEnvelope,
       profileDialogOpen,
       avatarPulse,
@@ -517,6 +560,7 @@ const FALLBACK_CONTEXT: CitizenProfileContextValue = {
   user: null,
   authReady: true,
   profile: {},
+  sections: [], saveProfileUpdates: async () => ({ savedEncrypted: false }), deleteProfileItem: async () => {},
   vaultLocked: false,
   profileDialogOpen: false,
   avatarPulse: false,

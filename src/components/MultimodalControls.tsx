@@ -177,6 +177,24 @@ export function TtsSpeakButton({ text, disabled }: { text: string; disabled?: bo
     };
   }, []);
 
+  useEffect(() => {
+    audioRef.current?.pause();
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    audioRef.current = null; urlRef.current = null;
+    return () => { if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel(); };
+  }, [text]);
+
+  function browserSpeech() {
+    if (typeof speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") return false;
+    const voice = speechSynthesis.getVoices().find((v) => /^mk(?:-|$)/i.test(v.lang));
+    if (!voice) return false;
+    speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text.slice(0, 2000));
+    utterance.voice = voice; utterance.lang = voice.lang;
+    utterance.onerror = () => setError("Не успеа читањето во прелистувачот.");
+    speechSynthesis.speak(utterance); return true;
+  }
+
   async function speak() {
     if (busy) return;
     setError(null);
@@ -186,12 +204,14 @@ export function TtsSpeakButton({ text, disabled }: { text: string; disabled?: bo
     }
     setBusy(true);
     try {
+      const health = await checkMultimodalHealth();
+      if (!health || health.mode === "local" || !health.capabilities.includes("tts")) throw new Error("No speech service");
       const blob = await synthesizeSpeech(text.slice(0, 2000));
       urlRef.current = URL.createObjectURL(blob);
       audioRef.current = new Audio(urlRef.current);
       await audioRef.current.play();
     } catch {
-      setError("TTS не е достапен.");
+      if (!browserSpeech()) setError("TTS не е достапен. Нема македонски глас во прелистувачот; вклучете го гласовниот сервис.");
     } finally {
       setBusy(false);
     }

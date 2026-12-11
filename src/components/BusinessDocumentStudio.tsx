@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { DocumentAssistant } from "@/components/DocumentAssistant";
+import { entityForDocumentChoice, updateDocumentChoice } from "@/lib/document-controls";
 import {
   ArrowLeft,
   BriefcaseBusiness,
@@ -28,7 +31,6 @@ import {
 } from "@/lib/citizen-profile";
 import {
   SECTOR_PRESETS,
-  buildOfficialDocumentsHtml,
   compileRequiredBusinessDocuments,
   formatEntitySuffix,
   getDefaultDocumentCheckboxes,
@@ -174,6 +176,8 @@ export function BusinessDocumentStudio({
 
   const [activeDocId, setActiveDocId] = useState<OfficialDocumentId>("obrazec-po");
   const [isPrinting, setIsPrinting] = useState(false);
+  const [printScope, setPrintScope] = useState<"all" | "current">("all");
+  const paperRef = useRef<HTMLDivElement>(null);
   const [recentlyFilledKeys, setRecentlyFilledKeys] = useState<Set<keyof CitizenProfileData>>(
     new Set(),
   );
@@ -200,7 +204,10 @@ export function BusinessDocumentStudio({
 
   // Sync entity checkboxes when entityType changes in picker
   useEffect(() => {
-    setCheckboxValues(getDefaultDocumentCheckboxes(config.entityType));
+    setCheckboxValues((prev) => {
+      const defaults = getDefaultDocumentCheckboxes(config.entityType);
+      return { ...prev, ...Object.fromEntries(Object.entries(defaults).filter(([key]) => key.startsWith("po-type-"))) };
+    });
   }, [config.entityType]);
 
   // Build AI ghost preview values from saved citizen profile + sector defaults
@@ -294,7 +301,9 @@ export function BusinessDocumentStudio({
   }
 
   function handleCheckboxChange(checkKey: string, nextVal: boolean) {
-    setCheckboxValues((prev) => ({ ...prev, [checkKey]: nextVal }));
+    setCheckboxValues((prev) => updateDocumentChoice(prev, checkKey, nextVal));
+    const entity = entityForDocumentChoice(checkKey);
+    if (entity) setConfig((prev) => ({ ...prev, entityType: entity }));
   }
 
   function fillActiveDocumentRecommendations() {
@@ -348,15 +357,9 @@ export function BusinessDocumentStudio({
     }
   }
 
-  function downloadStyledHtmlBundle() {
-    const html = buildOfficialDocumentsHtml(compiledDocs, docValues, config);
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `CivicAI-${config.entityType}-${config.sector}-obrasci.html`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  function exportPdf(scope: "all" | "current") {
+    flushSync(() => { setPrintScope(scope); setIsPrinting(true); });
+    window.print();
   }
 
   if (!active) return null;
@@ -381,14 +384,6 @@ export function BusinessDocumentStudio({
     );
   }
 
-  // Exact width math for >5 mini-documents:
-  // Each mini-doc is 38px wide with 8px gap (gap-2):
-  // 5 full docs = 5 * 38 + 4 * 8 = 222px.
-  // Adding 8px gap + 19px (exact half of 6th doc!) = 249px!
-  const hasMoreThanFive = compiledDocs.length > 5;
-  const savedProfileCount = Object.values(savedProfile).filter(
-    (v) => (v ?? "").trim().length > 0,
-  ).length;
 
   return (
     <main className="life-event-workspace min-h-screen bg-background pb-10">
@@ -414,37 +409,7 @@ export function BusinessDocumentStudio({
                 ref={stripRef}
                 role="tablist"
                 aria-label="Потребни документи"
-                style={hasMoreThanFive ? { maxWidth: "249px" } : undefined}
-                onMouseDown={(e) => {
-                  const el = stripRef.current;
-                  if (!el) return;
-                  dragStateRef.current = {
-                    isDown: true,
-                    startX: e.pageX - el.offsetLeft,
-                    scrollLeft: el.scrollLeft,
-                    moved: false,
-                  };
-                }}
-                onMouseMove={(e) => {
-                  const st = dragStateRef.current;
-                  const el = stripRef.current;
-                  if (!st.isDown || !el) return;
-                  const x = e.pageX - el.offsetLeft;
-                  const walk = x - st.startX;
-                  if (Math.abs(walk) > 4) {
-                    st.moved = true;
-                    el.scrollLeft = st.scrollLeft - walk;
-                  }
-                }}
-                onMouseUp={() => {
-                  dragStateRef.current.isDown = false;
-                }}
-                onMouseLeave={() => {
-                  dragStateRef.current.isDown = false;
-                }}
-                className={`flex items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
-                  hasMoreThanFive ? "cursor-grab active:cursor-grabbing pr-1" : ""
-                }`}
+                className="flex min-w-0 flex-wrap items-center justify-center gap-2 overflow-visible px-3 py-2.5"
               >
                 {compiledDocs.map((doc, idx) => {
                   const st = perDocStats.get(doc.id);
@@ -574,7 +539,7 @@ export function BusinessDocumentStudio({
             {/* Compact kept row: Back + Briefcase + "Отворање пекара (ДООЕЛ)" */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Button variant="ghost" size="sm" onClick={onClose} className="-ml-2 rounded-xl">
+                <Button variant="ghost" size="sm" onClick={() => setStage("picker")} className="-ml-2 rounded-xl">
                   <ArrowLeft className="h-4 w-4" /> Назад
                 </Button>
                 <div className="flex items-center gap-2">
@@ -609,7 +574,7 @@ export function BusinessDocumentStudio({
               </button>
 
               {/* Active A4 Official Paper */}
-              <div className="min-w-0 flex-1">
+              <div ref={paperRef} className="min-w-0 flex-1">
                 <OfficialBusinessFormPaper
                   doc={activeDoc}
                   entityType={config.entityType}
@@ -669,53 +634,16 @@ export function BusinessDocumentStudio({
               </div>
             )}
 
-            {/* Bottom Rounded Pill AI Bar (from Sketch) */}
-            <div className="mt-5 flex justify-center">
-              <div className="inline-flex flex-wrap items-center justify-center gap-3 rounded-full border border-border bg-card px-5 py-2.5 shadow-md">
-                <div className="flex items-center gap-2 text-xs">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  {!user && savedProfileCount === 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setProfileDialogOpen(true)}
-                      className="cursor-pointer font-medium text-foreground hover:text-primary"
-                    >
-                      Најавете се на профилот за автоматско пополнување на сите лични полиња →
-                    </button>
-                  ) : (
-                    <span className="font-medium text-muted-foreground">
-                      Пополнети {activeStats.filledCount}/{activeStats.totalCount} полиња во овој документ
-                    </span>
-                  )}
-                </div>
-
-                <span className="hidden h-4 w-[1px] bg-border sm:inline-block" />
-
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setIsPrinting(true);
-                      setTimeout(() => window.print(), 20);
-                    }}
-                    className="h-8 rounded-full px-3 text-xs"
-                  >
-                    <Printer className="h-3.5 w-3.5" /> Печати PDF
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={downloadStyledHtmlBundle}
-                    className="h-8 rounded-full px-3 text-xs"
-                  >
-                    <Download className="h-3.5 w-3.5" /> Преземи HTML
-                  </Button>
-                </div>
-              </div>
+            <div className="mt-5 flex justify-end">
+              <Popover><PopoverTrigger asChild><Button variant="outline"><Download className="h-4 w-4" /> Експортирај</Button></PopoverTrigger>
+                <PopoverContent align="end" className="w-80 space-y-2">
+                  <p className="text-xs text-muted-foreground">Во прозорецот за печатење изберете „Зачувај како PDF“.</p>
+                  <Button variant="ghost" className="w-full justify-start text-xs" onClick={() => exportPdf("all")}>Преземи ги сите документи (PDF)</Button>
+                  <Button variant="ghost" className="w-full justify-start text-xs" onClick={() => exportPdf("current")}>Преземи го само овој документ (PDF)</Button>
+                </PopoverContent>
+              </Popover>
             </div>
+            <DocumentAssistant title={activeDoc.officialTitle} paperRef={paperRef} />
           </div>
         )}
       </div>
@@ -724,7 +652,7 @@ export function BusinessDocumentStudio({
       {isPrinting && (
         <section className="form-previews hidden print:block" aria-hidden="true">
           <div>
-            {compiledDocs.map((doc) => (
+            {(printScope === "current" ? [activeDoc] : compiledDocs).map((doc) => (
               <OfficialBusinessFormPaper
                 key={doc.id}
                 doc={doc}
