@@ -20,7 +20,7 @@ const DEFAULT_MULTIMODAL_URL = "http://localhost:8000";
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 export function getMultimodalBaseUrl(): string {
-  const configured = import.meta.env.VITE_MULTIMODAL_URL as string | undefined;
+  const configured = import.meta.env['VITE_MULTIMODAL_URL'] as string | undefined;
   return configured?.trim().replace(/\/+$/, "") || DEFAULT_MULTIMODAL_URL;
 }
 

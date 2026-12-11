@@ -27,7 +27,9 @@ describe("multimodal-client", () => {
     const result = await extractDocumentText(file);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    const call = fetchMock.mock.calls[0];
+    if (!call) throw new Error("Expected an OCR request");
+    const [url, init] = call;
     expect(String(url)).toMatch(/\/ocr$/);
     expect(init?.method).toBe("POST");
     expect(init?.body).toBeInstanceOf(FormData);
@@ -51,7 +53,9 @@ describe("multimodal-client", () => {
     const result = await transcribeVoice(blob);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    const call = fetchMock.mock.calls[0];
+    if (!call) throw new Error("Expected a transcription request");
+    const [url, init] = call;
     expect(String(url)).toMatch(/\/asr$/);
     expect(init?.method).toBe("POST");
     expect(result.text).toBe("Како да пријавам новороденче?");

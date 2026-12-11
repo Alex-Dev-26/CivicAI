@@ -16,3 +16,13 @@
 - [x] Add local citizen wallet, progress tracking, batch previews, print and HTML export.
 - [x] Update beginner documentation and verify privacy, forms and real chat flows.
 - [x] Replace yellow hover highlights with softer, friendly interaction feedback.
+
+# Approved studio and profile polish
+- [ ] Continue on Alex's `feat/rvf-business` branch; blocked because the workspace remains on `main`.
+- [x] Fix the three audio-client typecheck errors and verify the affected tests and production build.
+- [ ] Complete studio navigation, entity synchronization, radio controls, digit inputs and unclipped document previews.
+- [ ] Add dynamic reviewed profile suggestions and protect locked encrypted vault saves.
+- [ ] Add document AI questions, selected-text help and current/all A4 PDF print scopes.
+- [ ] Add frontend read-aloud recovery, leaving the Python service untouched.
+- [ ] Add the restricted image reader after verifying model support; accept only non-personal/redacted images and require review.
+- [ ] Verify browser behavior, remaining tests and documentation, then commit on the approved non-main branch.
