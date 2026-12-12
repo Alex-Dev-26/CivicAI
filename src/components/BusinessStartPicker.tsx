@@ -196,23 +196,6 @@ export function BusinessStartPicker({
               </div>
             </div>
 
-            {/* Optional 6th form checkbox (Образец ПП) */}
-            <div className="mt-5 flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2.5">
-              <Checkbox
-                id="include-pp-check"
-                checked={config.includeAmendmentForm}
-                onCheckedChange={(c) =>
-                  onChange({ ...config, includeAmendmentForm: c === true })
-                }
-              />
-              <label
-                htmlFor="include-pp-check"
-                className="cursor-pointer select-none text-xs text-muted-foreground"
-              >
-                Додај и дополнителен Образец ПП (за последователни промени во ЦРРСМ)
-              </label>
-            </div>
-
             <div className="mt-7 flex justify-end">
               <Button
                 type="button"

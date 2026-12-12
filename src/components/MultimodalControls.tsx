@@ -1,12 +1,27 @@
 import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { ImagePlus, Loader2, Mic, Square, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { speakMacedonianAI } from "@/lib/civic-ai.functions";
 import {
   checkMultimodalHealth,
   extractDocumentText,
   synthesizeSpeech,
   transcribeVoice,
 } from "@/lib/multimodal-client";
+
+const MK_TO_PHONETIC_LATIN: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", ѓ: "gj", е: "e", ж: "zh", з: "z", ѕ: "dz",
+  и: "i", ј: "j", к: "k", л: "l", љ: "lj", м: "m", н: "n", њ: "nj", о: "o", п: "p",
+  р: "r", с: "s", т: "t", ќ: "kj", у: "u", ф: "f", х: "h", ц: "c", ч: "ch", џ: "dj", ш: "sh",
+};
+
+function transliterateMacedonian(input: string): string {
+  return input.replace(/[а-шѓќѕљњџјА-ШЃЌЅЉЊЏЈ]/g, (ch) => {
+    const lower = ch.toLowerCase();
+    return MK_TO_PHONETIC_LATIN[lower] ?? ch;
+  });
+}
 
 export function MultimodalControls({
   disabled,
@@ -163,8 +178,9 @@ export function MultimodalControls({
   );
 }
 
-/** Reads an assistant answer aloud via the sidecar TTS endpoint (POST /tts). */
+/** Reads an assistant answer aloud via sidecar TTS, Gemini Macedonian TTS, or browser speech. */
 export function TtsSpeakButton({ text, disabled }: { text: string; disabled?: boolean }) {
+  const speakAI = useServerFn(speakMacedonianAI);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -186,13 +202,26 @@ export function TtsSpeakButton({ text, disabled }: { text: string; disabled?: bo
 
   function browserSpeech() {
     if (typeof speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") return false;
-    const voice = speechSynthesis.getVoices().find((v) => /^mk(?:-|$)/i.test(v.lang));
-    if (!voice) return false;
+    const voices = speechSynthesis.getVoices();
+    const mkVoice = voices.find((v) => /^mk(?:-|$)/i.test(v.lang));
+    const slavicVoice = voices.find((v) => /^(sr|hr|bg|sl|ru)/i.test(v.lang));
+    const voice = mkVoice ?? slavicVoice ?? voices[0];
+    const spokenText =
+      mkVoice || slavicVoice
+        ? text.slice(0, 2000)
+        : transliterateMacedonian(text.slice(0, 2000));
+
     speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text.slice(0, 2000));
-    utterance.voice = voice; utterance.lang = voice.lang;
+    const utterance = new SpeechSynthesisUtterance(spokenText);
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = "mk-MK";
+    }
     utterance.onerror = () => setError("Не успеа читањето во прелистувачот.");
-    speechSynthesis.speak(utterance); return true;
+    speechSynthesis.speak(utterance);
+    return true;
   }
 
   async function speak() {
@@ -205,13 +234,23 @@ export function TtsSpeakButton({ text, disabled }: { text: string; disabled?: bo
     setBusy(true);
     try {
       const health = await checkMultimodalHealth();
-      if (!health || health.mode === "local" || !health.capabilities.includes("tts")) throw new Error("No speech service");
-      const blob = await synthesizeSpeech(text.slice(0, 2000));
-      urlRef.current = URL.createObjectURL(blob);
-      audioRef.current = new Audio(urlRef.current);
+      if (health && health.mode !== "local" && health.capabilities.includes("tts")) {
+        const blob = await synthesizeSpeech(text.slice(0, 2000));
+        urlRef.current = URL.createObjectURL(blob);
+        audioRef.current = new Audio(urlRef.current);
+        await audioRef.current.play();
+        return;
+      }
+      if (typeof speechSynthesis !== "undefined") {
+        const hasMk = speechSynthesis.getVoices().some((v) => /^mk(?:-|$)/i.test(v.lang));
+        if (hasMk && browserSpeech()) return;
+      }
+      const res = await speakAI({ data: { text: text.slice(0, 2000) } });
+      urlRef.current = res.audioDataUrl;
+      audioRef.current = new Audio(res.audioDataUrl);
       await audioRef.current.play();
     } catch {
-      if (!browserSpeech()) setError("TTS не е достапен. Нема македонски глас во прелистувачот; вклучете го гласовниот сервис.");
+      if (!browserSpeech()) setError("TTS не е достапен.");
     } finally {
       setBusy(false);
     }

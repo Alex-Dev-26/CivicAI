@@ -43,6 +43,38 @@ import { OfficialBusinessFormPaper } from "@/components/OfficialBusinessForms";
 import { BusinessStartPicker } from "@/components/BusinessStartPicker";
 import { ProfileMenu } from "@/components/ProfileMenu";
 
+/** Guide Book icon with circled 'i' (matching user's reference icon). */
+function GuideBookIcon() {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+      className="h-7 w-7"
+    >
+      {/* Book cover & spine */}
+      <path
+        d="M15 9h31v38H15a5 5 0 0 0-5 5V14a5 5 0 0 1 5-5Z"
+        stroke="currentColor"
+        strokeWidth="3.6"
+        strokeLinejoin="round"
+      />
+      {/* Bottom pages */}
+      <path
+        d="M10 52a5 5 0 0 0 5 5h31V47H15a5 5 0 0 0-5 5Z"
+        stroke="currentColor"
+        strokeWidth="3.6"
+        strokeLinejoin="round"
+      />
+      <line x1="17" y1="52" x2="46" y2="52" stroke="currentColor" strokeWidth="2.8" />
+      {/* Circled 'i' in teal */}
+      <circle cx="30" cy="27" r="10.5" stroke="#22c1c3" strokeWidth="3.5" />
+      <circle cx="30" cy="22.3" r="1.7" fill="#22c1c3" />
+      <path d="M30 26.5v6" stroke="#22c1c3" strokeWidth="3.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 /**
  * Compact header miniature document sketch (~38x50px).
  * - Keeps the visual paper micro-sketch.
@@ -157,7 +189,6 @@ export function BusinessDocumentStudio({
     entityType: initialEntityType,
     sector: initialSector,
     includeVat: false,
-    includeAmendmentForm: false,
   });
 
   const [stage, setStage] = useState<"picker" | "compiling" | "studio">(
@@ -388,65 +419,32 @@ export function BusinessDocumentStudio({
   return (
     <main className="life-event-workspace min-h-screen bg-background pb-10">
       {/* -------------------------------------------------------------------
-       * SKETCH TOP BAR: Logo (Left) · Mini Doc Sketches (Center) · Guide ? + Profile (Right)
+       * THIN FULL-WIDTH HEADER: Logo (Far Left) · Guide Book Icon + Profile (Far Right)
        * ----------------------------------------------------------------- */}
       <div className="workspace-controls">
         <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-xs">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-            {/* Left: CivicAI Logo */}
+          <div className="flex w-full items-center justify-between gap-4 px-5 py-2.5 sm:px-8">
+            {/* Far Left: CivicAI Logo */}
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-foreground hover:opacity-80"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-2.5 text-foreground hover:opacity-80"
             >
-              <Landmark className="h-5 w-5 text-primary" />
-              <span className="hidden font-serif text-lg font-bold sm:inline">CivicAI</span>
+              <Landmark className="h-6 w-6 text-primary" />
+              <span className="font-serif text-xl font-bold">CivicAI</span>
             </button>
 
-            {/* Center: Small Mini Document Sketches (5 full + 6th half-peek with mouse drag, no scrollbar) */}
-            {stage === "studio" ? (
-              <div
-                ref={stripRef}
-                role="tablist"
-                aria-label="Потребни документи"
-                className="flex min-w-0 flex-wrap items-center justify-center gap-2 overflow-visible px-3 py-2.5"
-              >
-                {compiledDocs.map((doc, idx) => {
-                  const st = perDocStats.get(doc.id);
-                  const complete = Boolean(st && st.totalCount > 0 && st.filledCount === st.totalCount);
-                  return (
-                    <HeaderMiniDocSketch
-                      key={doc.id}
-                      doc={doc}
-                      index={idx}
-                      isActive={doc.id === activeDoc.id}
-                      isComplete={complete}
-                      onSelect={() => {
-                        if (dragStateRef.current.moved) {
-                          dragStateRef.current.moved = false;
-                          return;
-                        }
-                        setActiveDocId(doc.id);
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            ) : (
-              <div />
-            )}
-
-            {/* Right: Guide ? Button + Profile Circle */}
-            <div className="flex shrink-0 items-center gap-2.5">
+            {/* Far Right: Guide Book Icon + Profile Circle */}
+            <div className="flex shrink-0 items-center gap-3.5">
               <Popover>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
                     aria-label="Водич за документите"
-                    className="inline-flex h-10 cursor-pointer flex-col items-center justify-center rounded-xl border border-border bg-card px-2.5 text-[10px] font-bold leading-tight text-foreground shadow-2xs transition-colors hover:border-primary/50"
+                    title="Водич за документите"
+                    className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-foreground transition-transform hover:scale-105 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span>Водич</span>
-                    <HelpCircle className="mt-0.5 h-3.5 w-3.5 text-primary" />
+                    <GuideBookIcon />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-80 space-y-2.5 rounded-xl p-4 text-xs">
@@ -455,7 +453,7 @@ export function BusinessDocumentStudio({
                     <strong>Директен внес:</strong> Кликнете на кое било поле во документот и пишувајте директно — се појавува само курсор.
                   </p>
                   <p className="text-muted-foreground">
-                    <strong>ВИ пополнување:</strong> Сивите полиња се предлози од вашиот профил. Користете го сино-црвеното копче под документот за пополнување или бришење на препораките.
+                    <strong>ВИ пополнување:</strong> Сивите полиња се предлози од вашиот профил. Користете го сино-црвеното копче во документот за пополнување или бришење на препораките.
                   </p>
                   <div className="border-t border-border pt-2">
                     <button
@@ -533,117 +531,163 @@ export function BusinessDocumentStudio({
           </div>
         ) : (
           /* ---------------------------------------------------------------
-           * STAGE 3: MINIMAL SKETCH DOCUMENT STUDIO
+           * STAGE 3: CENTERED DOCUMENT + TOP MINI DOCS + RIGHT-EDGE AI PANEL
            * ------------------------------------------------------------- */
-          <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6">
-            {/* Compact kept row: Back + Briefcase + "Отворање пекара (ДООЕЛ)" */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+          <div className="w-full px-4 pt-3 sm:px-8">
+            {/* Top Strip Above Document: Back (Left) · Mini Document Icons (Centered Above Document) */}
+            <div className="relative flex flex-wrap items-center justify-center gap-3 pb-3">
+              <div className="left-0 sm:absolute">
                 <Button variant="ghost" size="sm" onClick={() => setStage("picker")} className="-ml-2 rounded-xl">
                   <ArrowLeft className="h-4 w-4" /> Назад
                 </Button>
-                <div className="flex items-center gap-2">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent/40 text-primary">
-                    <BriefcaseBusiness className="h-4 w-4" />
-                  </span>
-                  <span className="font-serif text-lg font-bold">
-                    Отворање {activeSectorPreset.shortNoun} ({entityShort})
-                  </span>
-                </div>
               </div>
-            </div>
 
-            {/* Clear Document Name Header OUTSIDE the A4 Document */}
-            <div className="mt-4 mb-4 text-center">
-              <h1 className="font-serif text-xl font-bold text-foreground sm:text-2xl">
-                {activeDoc.shortTitle} ({activeDoc.codeBadge})
-              </h1>
-            </div>
-
-            {/* Central A4 Stage + Left (<) & Right (>) Arrows + Bare "2/5" Widget on Right */}
-            <div className="relative mx-auto flex max-w-[960px] items-center justify-center gap-2 sm:gap-4">
-              {/* Left (<) Arrow */}
-              <button
-                type="button"
-                onClick={goPrevDoc}
-                disabled={activeIndex === 0}
-                aria-label="Претходен документ"
-                className="sticky top-1/2 z-10 grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-all hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
+              <div
+                ref={stripRef}
+                role="tablist"
+                aria-label="Потребни документи"
+                className="flex flex-wrap items-center justify-center gap-2.5 overflow-visible px-3 py-1.5"
               >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-
-              {/* Active A4 Official Paper */}
-              <div ref={paperRef} className="min-w-0 flex-1">
-                <OfficialBusinessFormPaper
-                  doc={activeDoc}
-                  entityType={config.entityType}
-                  values={docValues}
-                  previewValues={activePreviewValues}
-                  checkboxValues={checkboxValues}
-                  recentlyFilledKeys={recentlyFilledKeys}
-                  onFieldChange={handleFieldChange}
-                  onCheckboxChange={handleCheckboxChange}
-                  dateStr={nowDateStr}
-                />
-              </div>
-
-              {/* Right Column: Bare "2/5" Widget + Right (>) Arrow */}
-              <div className="sticky top-1/2 z-10 flex shrink-0 flex-col items-center gap-3">
-                <span
-                  aria-label={`Документ ${activeIndex + 1} од ${compiledDocs.length}`}
-                  className="rounded-full border border-border bg-card px-2.5 py-1 font-mono text-xs font-bold text-foreground shadow-2xs"
-                >
-                  {activeIndex + 1}/{compiledDocs.length}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={goNextDoc}
-                  disabled={activeIndex === compiledDocs.length - 1}
-                  aria-label="Следен документ"
-                  className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-all hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </button>
+                {compiledDocs.map((doc, idx) => {
+                  const st = perDocStats.get(doc.id);
+                  const complete = Boolean(st && st.totalCount > 0 && st.filledCount === st.totalCount);
+                  return (
+                    <HeaderMiniDocSketch
+                      key={doc.id}
+                      doc={doc}
+                      index={idx}
+                      isActive={doc.id === activeDoc.id}
+                      isComplete={complete}
+                      onSelect={() => {
+                        if (dragStateRef.current.moved) {
+                          dragStateRef.current.moved = false;
+                          return;
+                        }
+                        setActiveDocId(doc.id);
+                      }}
+                    />
+                  );
+                })}
               </div>
             </div>
 
-            {/* Small Two-Color Split Pill Right Below the Document: Blue (Fill) / Red (Remove) */}
-            {activeStats.ghostPreviewCount > 0 && (
-              <div className="mt-4 flex justify-center">
-                <div className="inline-flex overflow-hidden rounded-full shadow-sm">
+            {/* Main Workspace: Centered Document Stage · AI Panel Pushed to Far Right at Same Top Height */}
+            <div className="flex flex-col items-start gap-6 lg:flex-row lg:justify-between">
+              {/* Left Spacer on Wide Screens so Document Stays Visually Centered */}
+              <div className="hidden xl:block xl:w-[140px] xl:shrink-0" aria-hidden="true" />
+
+              {/* Center Document Column */}
+              <div className="mx-auto min-w-0 w-full max-w-[920px] flex-1">
+                {/* Central A4 Stage + Left (<) & Right (>) Arrows + Bare "2/5" Widget */}
+                <div className="relative flex items-center justify-center gap-2 sm:gap-3">
+                  {/* Left (<) Arrow */}
                   <button
                     type="button"
-                    onClick={fillActiveDocumentRecommendations}
-                    className="inline-flex cursor-pointer items-center gap-1.5 bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
+                    onClick={goPrevDoc}
+                    disabled={activeIndex === 0}
+                    aria-label="Претходен документ"
+                    className="sticky top-1/2 z-10 grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-all hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
                   >
-                    <span>
-                      Пополни {activeStats.ghostPreviewCount}{" "}
-                      {activeStats.ghostPreviewCount === 1 ? "поле" : "полиња"} ✨
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+
+                  {/* Document Wrapper: Active A4 Paper + Inside Blue-Red Pill + Aligned Export Button */}
+                  <div className="min-w-0 flex-1 max-w-[820px]">
+                    <div ref={paperRef} className="relative">
+                      <OfficialBusinessFormPaper
+                        doc={activeDoc}
+                        entityType={config.entityType}
+                        values={docValues}
+                        previewValues={activePreviewValues}
+                        checkboxValues={checkboxValues}
+                        recentlyFilledKeys={recentlyFilledKeys}
+                        onFieldChange={handleFieldChange}
+                        onCheckboxChange={handleCheckboxChange}
+                        dateStr={nowDateStr}
+                      />
+
+                      {/* Blue-Red Split Pill INSIDE bottom-right of the document (per sketch) */}
+                      {activeStats.ghostPreviewCount > 0 && (
+                        <div className="pointer-events-auto absolute bottom-3 right-4 z-10 print:hidden">
+                          <div className="inline-flex overflow-hidden rounded-full shadow-md ring-2 ring-[#fffdf9]">
+                            <button
+                              type="button"
+                              onClick={fillActiveDocumentRecommendations}
+                              className="inline-flex cursor-pointer items-center gap-1.5 bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
+                            >
+                              <span>
+                                Пополни {activeStats.ghostPreviewCount}{" "}
+                                {activeStats.ghostPreviewCount === 1 ? "поле" : "полиња"} ✨
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={clearActiveDocumentRecommendations}
+                              className="inline-flex cursor-pointer items-center border-l border-white/25 bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700"
+                            >
+                              <span>Избриши препораки</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Export Button aligned directly with the bottom-right corner of the document */}
+                    <div className="mt-3 flex justify-end">
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" className="rounded-xl">
+                            <Download className="h-4 w-4" /> Експортирај
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-80 space-y-2">
+                          <p className="text-xs text-muted-foreground">
+                            Во прозорецот за печатење изберете „Зачувај како PDF“.
+                          </p>
+                          <Button
+                            variant="ghost"
+                            className="w-full justify-start text-xs"
+                            onClick={() => exportPdf("all")}
+                          >
+                            Преземи ги сите документи (PDF)
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            className="w-full justify-start text-xs"
+                            onClick={() => exportPdf("current")}
+                          >
+                            Преземи го само овој документ (PDF)
+                          </Button>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  </div>
+
+                  {/* Right Column: Bare "2/5" Widget + Right (>) Arrow */}
+                  <div className="sticky top-1/2 z-10 flex shrink-0 flex-col items-center gap-3">
+                    <span
+                      aria-label={`Документ ${activeIndex + 1} од ${compiledDocs.length}`}
+                      className="rounded-full border border-border bg-card px-2.5 py-1 font-mono text-xs font-bold text-foreground shadow-2xs"
+                    >
+                      {activeIndex + 1}/{compiledDocs.length}
                     </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={clearActiveDocumentRecommendations}
-                    className="inline-flex cursor-pointer items-center border-l border-white/25 bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700"
-                  >
-                    <span>Избриши препораки</span>
-                  </button>
+
+                    <button
+                      type="button"
+                      onClick={goNextDoc}
+                      disabled={activeIndex === compiledDocs.length - 1}
+                      aria-label="Следен документ"
+                      className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-all hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  </div>
                 </div>
               </div>
-            )}
 
-            <div className="mt-5 flex justify-end">
-              <Popover><PopoverTrigger asChild><Button variant="outline"><Download className="h-4 w-4" /> Експортирај</Button></PopoverTrigger>
-                <PopoverContent align="end" className="w-80 space-y-2">
-                  <p className="text-xs text-muted-foreground">Во прозорецот за печатење изберете „Зачувај како PDF“.</p>
-                  <Button variant="ghost" className="w-full justify-start text-xs" onClick={() => exportPdf("all")}>Преземи ги сите документи (PDF)</Button>
-                  <Button variant="ghost" className="w-full justify-start text-xs" onClick={() => exportPdf("current")}>Преземи го само овој документ (PDF)</Button>
-                </PopoverContent>
-              </Popover>
+              {/* Right-Side Shrinkable AI Assistant Window */}
+              <DocumentAssistant title={activeDoc.officialTitle} paperRef={paperRef} />
             </div>
-            <DocumentAssistant title={activeDoc.officialTitle} paperRef={paperRef} />
           </div>
         )}
       </div>

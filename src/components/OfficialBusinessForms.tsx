@@ -60,6 +60,11 @@ export function ClickableDocField({
           data-ghost-field={ghostValue ? fieldKey : undefined}
           value={rawValue}
           placeholder={ghostValue || placeholder}
+          onFocus={() => {
+            if (!committedTrimmed && ghostValue) {
+              onChange(fieldKey, ghostValue);
+            }
+          }}
           onChange={(e) => onChange(fieldKey, e.target.value)}
           style={{ width: `${widthCh}ch` }}
           className={`max-w-full truncate text-ellipsis whitespace-nowrap border-0 bg-transparent px-0.5 py-0 font-semibold text-[#18181b] caret-[#18181b] shadow-none outline-none ring-0 placeholder:font-normal placeholder:italic placeholder:text-[#78716c]/75 focus:border-0 focus:bg-transparent focus:shadow-none focus:outline-none focus:ring-0 ${className}`}
@@ -82,6 +87,11 @@ export function ClickableDocField({
         data-ghost-field={ghostValue ? fieldKey : undefined}
         value={rawValue}
         placeholder={ghostValue || placeholder}
+        onFocus={() => {
+          if (!committedTrimmed && ghostValue) {
+            onChange(fieldKey, ghostValue);
+          }
+        }}
         onChange={(e) => onChange(fieldKey, e.target.value)}
         className={`block min-w-0 w-full truncate text-ellipsis whitespace-nowrap border-0 bg-transparent p-0 text-[12.5px] font-semibold text-[#18181b] caret-[#18181b] shadow-none outline-none ring-0 placeholder:font-normal placeholder:italic placeholder:text-[#78716c]/75 focus:border-0 focus:bg-transparent focus:shadow-none focus:outline-none focus:ring-0 ${className}`}
       />
@@ -121,7 +131,12 @@ function ClickableEmbgBoxes({
         <input key={index} ref={(el) => { refs.current[index] = el; }}
           aria-label={`${label} — цифра ${index + 1}`} inputMode="numeric" maxLength={1}
           value={committed[index]?.trim() ?? ""} placeholder={ghost[index] ?? ""}
-          onFocus={(e) => e.target.select()}
+          onFocus={(e) => {
+            if (!committed && ghost) {
+              onChange(fieldKey, ghost);
+            }
+            e.target.select();
+          }}
           onChange={(e) => {
             const digit = e.target.value.replace(/\D/g, "").slice(-1);
             put(index, digit);
@@ -177,7 +192,7 @@ function OfficialCheck({
       role={getExclusiveDocumentGroup(checkKey) ? "radio" : "checkbox"}
       aria-checked={checked}
       onClick={() => onToggle(checkKey, getExclusiveDocumentGroup(checkKey) ? true : !checked)}
-      className="group inline-flex cursor-pointer select-none items-center gap-1.5 text-left text-[11.5px] font-medium text-[#292524]"
+      className="group inline-flex cursor-pointer items-center gap-1.5 text-left text-[11.5px] font-medium text-[#292524]"
     >
       <span
         className={`grid h-4 w-4 shrink-0 place-items-center rounded-[3px] border-[1.5px] transition-colors ${
@@ -188,7 +203,7 @@ function OfficialCheck({
       >
         <Check className="h-3 w-3 stroke-[3.2]" />
       </span>
-      <span className="cursor-pointer select-none leading-tight">{label}</span>
+      <span className="cursor-pointer leading-tight">{label}</span>
     </button>
   );
 }
@@ -223,7 +238,7 @@ export function OfficialBusinessFormPaper({
    * --------------------------------------------------------------------- */
   if (doc.id === "obrazec-po") {
     return (
-      <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-5 text-[#1c1917] shadow-lg sm:p-9">
+      <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-5 pb-16 text-[#1c1917] shadow-lg sm:p-9 sm:pb-20 print:pb-0">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b-[2.5px] border-[#991b1b] pb-3">
           <div className="flex items-center gap-3.5">
             <div className="grid h-9 w-9 shrink-0 rotate-45 place-items-center rounded-[3px] bg-[#991b1b] text-white shadow-xs">
@@ -570,7 +585,7 @@ export function OfficialBusinessFormPaper({
    * --------------------------------------------------------------------- */
   if (doc.id === "osnovacki-akt") {
     return (
-      <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-6 font-serif text-[#1c1917] shadow-lg sm:p-11">
+      <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-6 pb-16 font-serif text-[#1c1917] shadow-lg sm:p-11 sm:pb-20 print:pb-0">
         <div className="text-[13.5px] leading-relaxed text-[#1c1917]">
           <p className="text-justify">
             Врз основа на <strong>{doc.legalBasis}</strong>, основачот{" "}
@@ -769,7 +784,7 @@ export function OfficialBusinessFormPaper({
     );
 
     return (
-      <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-5 text-[#1c1917] shadow-lg sm:p-9">
+      <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-5 pb-16 text-[#1c1917] shadow-lg sm:p-9 sm:pb-20 print:pb-0">
         <header className="mb-4 flex flex-wrap items-start justify-between gap-4 border-b-4 border-[#262626] pb-3">
           <div>
             <span className="inline-block rounded bg-[#262626] px-2.5 py-1 font-mono text-sm font-extrabold tracking-wide text-white">
@@ -904,7 +919,7 @@ export function OfficialBusinessFormPaper({
    * --------------------------------------------------------------------- */
   if (doc.id === "ddv-01") {
     return (
-      <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-5 text-[#1c1917] shadow-lg sm:p-9">
+      <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-5 pb-16 text-[#1c1917] shadow-lg sm:p-9 sm:pb-20 print:pb-0">
         <header className="mb-4 flex flex-wrap items-start justify-between gap-4 border-b-[3px] border-[#2B8A82] pb-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#2B8A82]">
@@ -1065,7 +1080,7 @@ export function OfficialBusinessFormPaper({
     );
 
     return (
-      <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-5 text-[#1c1917] shadow-lg sm:p-9">
+      <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-5 pb-16 text-[#1c1917] shadow-lg sm:p-9 sm:pb-20 print:pb-0">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-emerald-800 pb-3">
           <div>
             <p className="text-xs font-extrabold uppercase text-emerald-950">
@@ -1179,122 +1194,5 @@ export function OfficialBusinessFormPaper({
     );
   }
 
-  /* -----------------------------------------------------------------------
-   * 6. ЦРРСМ ОБРАЗЕЦ ПП (Registration of Amendments / Changes)
-   * --------------------------------------------------------------------- */
-  return (
-    <article className="prepared-form mx-auto w-full max-w-[820px] rounded-md border border-[#d6d0c4] bg-[#fffdf9] p-5 text-[#1c1917] shadow-lg sm:p-9">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b-[2.5px] border-[#991b1b] pb-3">
-        <div className="flex items-center gap-3.5">
-          <div className="grid h-9 w-9 shrink-0 rotate-45 place-items-center rounded-[3px] bg-[#991b1b] text-white">
-            <span className="-rotate-45 text-[11px] font-extrabold">ЦР</span>
-          </div>
-          <div>
-            <p className="text-xs font-extrabold tracking-wide text-[#18181b] sm:text-[13px]">
-              ЦЕНТРАЛЕН РЕГИСТАР НА РЕПУБЛИКА СЕВЕРНА МАКЕДОНИЈА
-            </p>
-            <p className="text-[11px] text-[#57534e]">www.crm.com.mk · Упис на промена кај субјект</p>
-          </div>
-        </div>
-        <div className="rounded-md border-2 border-[#991b1b] bg-[#991b1b]/5 px-3 py-1 text-base font-extrabold text-[#991b1b]">
-          Образец ПП
-        </div>
-      </header>
-
-      <h3 className="my-3.5 text-center text-xs font-extrabold uppercase tracking-wide text-[#18181b] sm:text-[13.5px]">
-        {doc.officialTitle}
-      </h3>
-
-      <section className="mb-3 rounded-xl border-[1.5px] border-[#292524] bg-white/70 p-3">
-        <span className="mb-2 block text-[11px] font-extrabold uppercase tracking-wider text-[#991b1b]">
-          1. Подносител на пријавата за упис на промена
-        </span>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="min-w-0">
-            <span className="block text-[10px] uppercase text-[#57534e]">Презиме</span>
-            <ClickableDocField {...shared} fieldKey="lastName" label="Презиме (Образец ПП)" />
-          </div>
-          <div className="min-w-0">
-            <span className="block text-[10px] uppercase text-[#57534e]">Име</span>
-            <ClickableDocField {...shared} fieldKey="firstName" label="Име (Образец ПП)" />
-          </div>
-          <div className="min-w-0">
-            <span className="block text-[10px] uppercase text-[#57534e]">Телефон</span>
-            <ClickableDocField {...shared} fieldKey="phone" label="Телефон (Образец ПП)" />
-          </div>
-        </div>
-        <div className="mt-2.5 flex flex-wrap items-center gap-3">
-          <span className="text-[10.5px] font-bold uppercase">ЕМБГ:</span>
-          <ClickableEmbgBoxes {...shared} fieldKey="embg" label="ЕМБГ (Образец ПП)" />
-        </div>
-      </section>
-
-      <section className="mb-3 rounded-xl border-[1.5px] border-[#292524] bg-white/70 p-3">
-        <span className="mb-2 block text-[11px] font-extrabold uppercase tracking-wider text-[#991b1b]">
-          2. Субјект на упис и вид на пријавена промена
-        </span>
-        <div className="mb-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <OfficialCheck
-            {...checkProps}
-            checkKey="pp-addr"
-            defaultChecked={true}
-            label="Промена на седиште"
-          />
-          <OfficialCheck
-            {...checkProps}
-            checkKey="pp-act"
-            defaultChecked={true}
-            label="Промена на дејност"
-          />
-          <OfficialCheck
-            {...checkProps}
-            checkKey="pp-mgr"
-            defaultChecked={false}
-            label="Промена на управител"
-          />
-          <OfficialCheck
-            {...checkProps}
-            checkKey="pp-cap"
-            defaultChecked={false}
-            label="Промена на главнина"
-          />
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="min-w-0">
-            <span className="block text-[10px] uppercase text-[#57534e]">Фирма на субјектот ({entityLabel})</span>
-            <ClickableDocField {...shared} fieldKey="companyName" label="Фирма кај која се врши промена" />
-          </div>
-          <div className="min-w-0">
-            <span className="block text-[10px] uppercase text-[#57534e]">Е-пошта</span>
-            <ClickableDocField {...shared} fieldKey="email" label="Е-пошта (Образец ПП)" />
-          </div>
-        </div>
-        <div className="mt-2.5 grid gap-3 sm:grid-cols-3">
-          <div className="min-w-0">
-            <span className="block text-[10px] uppercase text-[#57534e]">Општина</span>
-            <ClickableDocField {...shared} fieldKey="companyMunicipality" label="Нова општина (ПП)" />
-          </div>
-          <div className="min-w-0">
-            <span className="block text-[10px] uppercase text-[#57534e]">Нова улица</span>
-            <ClickableDocField {...shared} fieldKey="companyStreet" label="Нова улица (ПП)" />
-          </div>
-          <div className="min-w-0">
-            <span className="block text-[10px] uppercase text-[#57534e]">Број</span>
-            <ClickableDocField {...shared} fieldKey="companyHouseNumber" label="Нов број (ПП)" />
-          </div>
-        </div>
-        <div className="mt-2.5 min-w-0">
-          <span className="block text-[10px] uppercase text-[#57534e]">Краток опис на промената</span>
-          <ClickableDocField {...shared} fieldKey="changeDescription" label="Опис на промената" />
-        </div>
-      </section>
-
-      <footer className="mt-5 flex flex-wrap items-end justify-between gap-6 text-xs">
-        <div>
-          Датум: <strong>{dateStr}</strong>
-        </div>
-        <div>Потпис на подносител: ________________________</div>
-      </footer>
-    </article>
-  );
+  return null;
 }

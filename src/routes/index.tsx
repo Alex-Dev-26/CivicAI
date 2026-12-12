@@ -5,7 +5,7 @@ import { Chat } from "@/components/Chat";
 import { Topics } from "@/components/Topics";
 import { LifeEventSelector, LifeEventWorkspace } from "@/components/LifeEventWorkspace";
 import { getLifeEvent, type LifeEventId } from "@/lib/life-events";
-import { CitizenProfileProvider } from "@/lib/citizen-profile";
+import { CitizenProfileProvider, DEMO_CITIZEN_PROFILE } from "@/lib/citizen-profile";
 import { ProfileMenu } from "@/components/ProfileMenu";
 
 export const Route = createFileRoute("/")({
@@ -36,7 +36,7 @@ function Index() {
   const [lifeEventId, setLifeEventId] = useState<LifeEventId | null>(null);
 
   return (
-    <CitizenProfileProvider>
+    <CitizenProfileProvider initialProfile={DEMO_CITIZEN_PROFILE}>
       <div className="min-h-screen">
         <header className={`site-header border-b border-border ${lifeEventId === "nov-biznis" ? "hidden" : ""}`}>
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-6 py-3.5">

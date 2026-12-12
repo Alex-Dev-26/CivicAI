@@ -91,12 +91,11 @@ describe("Local batch forms", () => {
     expect(dooWithVat.forms.some((f) => f.stepId === "company-vat")).toBe(true);
   });
 
-  it("compiles all 6 official Macedonian HTML+CSS forms, auto-adds AHV for bakery, and escapes HTML", () => {
+  it("compiles up to 5 official Macedonian HTML+CSS forms, auto-adds AHV for bakery, and escapes HTML", () => {
     const bakeryDocs = compileRequiredBusinessDocuments({
       entityType: "dooel",
       sector: "bakery-food",
       includeVat: true,
-      includeAmendmentForm: false,
     });
     expect(bakeryDocs.map((d) => d.id)).toEqual([
       "obrazec-po",
@@ -110,14 +109,12 @@ describe("Local batch forms", () => {
       entityType: "dooel",
       sector: "it-services",
       includeVat: true,
-      includeAmendmentForm: true,
     });
     expect(itDocs.map((d) => d.id)).toEqual([
       "obrazec-po",
       "osnovacki-akt",
       "ujp-rdo",
       "ddv-01",
-      "obrazec-pp",
     ]);
 
     const preview = buildSectorPreviewProfile("bakery-food", {
@@ -134,30 +131,28 @@ describe("Local batch forms", () => {
     expect(statsBefore.filledCount).toBe(0);
     expect(statsBefore.ghostPreviewCount).toBeGreaterThan(10);
 
-    const allSix = compileRequiredBusinessDocuments({
+    const allFive = compileRequiredBusinessDocuments({
       entityType: "doo",
       sector: "bakery-food",
       includeVat: true,
-      includeAmendmentForm: true,
     });
-    expect(allSix).toHaveLength(6);
+    expect(allFive).toHaveLength(5);
 
     const html = buildOfficialDocumentsHtml(
-      allSix,
+      allFive,
       {
         ...preview,
         companyName: '<script>alert("xss")</script>',
         activity: '<img src=x onerror="alert(1)">',
       },
-      { entityType: "doo", sector: "bakery-food", includeVat: true, includeAmendmentForm: true },
+      { entityType: "doo", sector: "bakery-food", includeVat: true },
       new Date("2026-12-12T10:00:00Z"),
     );
-    expect(html.match(/<article class="sheet/g)).toHaveLength(6);
+    expect(html.match(/<article class="sheet/g)).toHaveLength(5);
     expect(html).toContain("Образец ПО");
     expect(html).toContain("УЈП-РДО");
     expect(html).toContain("ДДВ-01");
     expect(html).toContain("ОБ 8.5-4.2-46в03");
-    expect(html).toContain("Образец ПП");
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;SCRIPT&gt;ALERT(&quot;XSS&quot;)&lt;/SCRIPT&gt;");

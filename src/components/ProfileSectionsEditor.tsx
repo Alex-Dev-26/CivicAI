@@ -5,7 +5,7 @@ import { useCitizenProfile } from "@/lib/citizen-profile";
 import { PROFILE_KEYS, type ProfileFieldItem } from "@/lib/profile-sections";
 
 export function ProfileSectionsEditor() {
-  const { sections, vaultLocked, saveProfileUpdates, deleteProfileItem } = useCitizenProfile();
+  const { sections, vaultLocked, saveProfileFields, saveProfileUpdates, deleteProfileItem } = useCitizenProfile();
   const [editing, setEditing] = useState<string | null>(null);
   const [value, setValue] = useState("");
   const [adding, setAdding] = useState(false);
@@ -16,7 +16,12 @@ export function ProfileSectionsEditor() {
   const [error, setError] = useState("");
   async function save(sectionTitle: string, item?: ProfileFieldItem) {
     try {
-      await saveProfileUpdates([{ section_title: sectionTitle, label: item?.label ?? label.trim(), value: value.trim(), field_key: item?.fieldKey ?? (binding || null) }]);
+      const trimmed = value.trim();
+      if (item?.fieldKey) {
+        await saveProfileFields({ [item.fieldKey]: trimmed });
+      } else {
+        await saveProfileUpdates([{ section_title: sectionTitle, label: item?.label ?? label.trim(), value: trimmed, field_key: binding || null }]);
+      }
       setEditing(null); setAdding(false); setValue(""); setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Не успеа зачувувањето."); }
   }

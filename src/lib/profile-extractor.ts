@@ -61,19 +61,26 @@ export function extractCitizenFieldsFromMessage(
     detected.phone = phoneMatch[0].trim();
   }
 
-  // 4. Full Name (Cyrillic or Latin: "Се викам Марко Петровски", "Име и презиме: Ана Николовска", "Јас сум ...")
+  // 4. Full Name or First Name (Cyrillic or Latin: "Се викам Марко Петровски", "Се викам Марко", "Моето име е Марко", "Јас сум ...")
   const namePatterns = [
-    /(?:се викам|јас сум|име и презиме\s*[:=-]?|моето име е)\s+([А-ШЃЌЅЉЊЏЈA-Z][а-шѓќѕљњџјa-z]+(?:\s+[А-ШЃЌЅЉЊЏЈA-Z][а-шѓќѕљњџјa-z]+){1,2})/i,
-    /\bmy name is\s+([A-Z][a-z]+\s+[A-Z][a-z]+)/i,
+    /(?:се викам|јас сум|име и презиме\s*[:=-]?|моето име е|името ми е)\s+([А-ШЃЌЅЉЊЏЈA-Z][а-шѓќѕљњџјa-z]+(?:\s+[А-ШЃЌЅЉЊЏЈA-Z][а-шѓќѕљњџјa-z]+){0,2})/i,
+    /\bmy name is\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i,
   ];
   for (const pattern of namePatterns) {
     const match = pattern.exec(text);
     if (match?.[1]) {
-      const full = match[1].trim();
-      const parts = full.split(/\s+/);
-      detected.fullName = full;
-      if (parts[0]) detected.firstName = parts[0];
-      if (parts.length > 1) detected.lastName = parts.slice(1).join(" ");
+      const captured = match[1].trim();
+      const parts = captured.split(/\s+/);
+      if (parts.length >= 2) {
+        detected.fullName = captured;
+        detected.firstName = parts[0]!;
+        detected.lastName = parts.slice(1).join(" ");
+      } else if (parts[0]) {
+        // Single first name (e.g. "Се викам Марко") -> updates firstName & replaces existing first name in fullName
+        const existingLast = (existingProfile.lastName ?? "").trim();
+        detected.firstName = parts[0];
+        detected.fullName = existingLast ? `${parts[0]} ${existingLast}` : parts[0];
+      }
       break;
     }
   }

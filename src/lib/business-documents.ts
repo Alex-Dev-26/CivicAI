@@ -7,8 +7,7 @@ export type OfficialDocumentId =
   | "osnovacki-akt"
   | "ujp-rdo"
   | "ddv-01"
-  | "ahv-hrana"
-  | "obrazec-pp";
+  | "ahv-hrana";
 
 export type OfficialDocumentTheme = "crm-crimson" | "legal-serif" | "ujp-charcoal" | "ujp-teal" | "ahv-emerald";
 
@@ -30,7 +29,6 @@ export type BusinessCompilationConfig = {
   sector: BusinessSectorPresetId;
   customSectorLabel?: string | undefined;
   includeVat: boolean;
-  includeAmendmentForm: boolean;
 };
 
 export const SECTOR_PRESETS: {
@@ -221,30 +219,6 @@ export function getOfficialDocumentCatalog(entityType: BusinessEntityType): Reco
         "facilityCapacity",
       ],
     },
-    "obrazec-pp": {
-      id: "obrazec-pp",
-      codeBadge: "Образец ПП",
-      shortTitle: "Пријава за промена кај субјект",
-      officialTitle:
-        "ПРИЈАВА ЗА УПИС НА ПРОМЕНА КАЈ СУБЈЕКТ ВО ТРГОВСКИОТ РЕГИСТАР И РЕГИСТАРОТ НА ДРУГИ ПРАВНИ ЛИЦА",
-      institution: "ЦРРСМ — Централен регистар на Република Северна Македонија",
-      institutionShort: "ЦРРСМ ПП",
-      legalBasis: "Дополнителен образец за последователни промени (адреса, дејност, управител, главнина)",
-      theme: "crm-crimson",
-      sourceUrl: "https://www.crm.com.mk",
-      fields: [
-        "lastName",
-        "firstName",
-        "embg",
-        "phone",
-        "companyName",
-        "companyMunicipality",
-        "companyStreet",
-        "companyHouseNumber",
-        "changeDescription",
-        "email",
-      ],
-    },
   };
 }
 
@@ -264,10 +238,6 @@ export function compileRequiredBusinessDocuments(
 
   if (config.sector === "bakery-food") {
     docs.push(catalog["ahv-hrana"]);
-  }
-
-  if (config.includeAmendmentForm) {
-    docs.push(catalog["obrazec-pp"]);
   }
 
   return docs;
@@ -586,39 +556,7 @@ export function buildOfficialDocumentsHtml(
   </footer>
 </article>`;
       }
-
-      return `<article class="sheet crm-sheet">
-  <div class="draft-banner">CivicAI · Интерактивен подготвителен Образец ПП (за последователни промени во ЦРРСМ)</div>
-  <header class="crm-header">
-    <div class="crm-brand">
-      <div class="crm-diamond"><span>ЦР</span></div>
-      <div>
-        <div class="crm-org">ЦЕНТРАЛЕН РЕГИСТАР НА РЕПУБЛИКА СЕВЕРНА МАКЕДОНИЈА</div>
-        <div class="crm-url">www.crm.com.mk · Регистарски промени</div>
-      </div>
-    </div>
-    <div class="crm-code">Образец ПП</div>
-  </header>
-  <h1 class="crm-main-title">${e(doc.officialTitle)}</h1>
-  <section class="crm-box">
-    <div class="crm-sec-title">1. Подносител на пријавата за промена</div>
-    <div class="grid-2">
-      <div><label>Презиме и име</label><div class="cell-val">${val("lastName")} ${val("firstName")}</div></div>
-      <div><label>Контакт телефон и е-пошта</label><div class="cell-val">${val("phone")} · ${val("email")}</div></div>
-    </div>
-    <div class="row-embg"><label>ЕМБГ</label>${renderEmbgCellsHtml(values.embg ?? "")}</div>
-  </section>
-  <section class="crm-box">
-    <div class="crm-sec-title">2. Податоци за постоечкиот субјект и вид на промена</div>
-    <div><label>Фирма на субјектот</label><div class="cell-val">${fullFirmTitle()}</div></div>
-    <div style="margin-top:6px"><label>Нова адреса / седиште</label><div class="cell-val">${val("companyStreet")} бр. ${val("companyHouseNumber")}, Општина ${val("companyMunicipality")}</div></div>
-    <div style="margin-top:6px"><label>Опис на пријавената промена</label><div class="cell-val">${val("changeDescription")}</div></div>
-  </section>
-  <footer class="sig-footer">
-    <div>Датум: <strong>${e(dateStr)}</strong></div>
-    <div>Потпис на подносител: ________________________</div>
-  </footer>
-</article>`;
+      return "";
     })
     .join("\n");
 

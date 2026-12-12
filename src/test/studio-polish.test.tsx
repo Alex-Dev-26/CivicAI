@@ -10,7 +10,7 @@ import type { CitizenProfileData } from "@/lib/citizen-profile";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn, createServerFn: () => ({ inputValidator: () => ({ handler: () => vi.fn() }), handler: () => vi.fn() }) }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-const config = { entityType: "dooel" as const, sector: "bakery-food" as const, includeVat: true, includeAmendmentForm: true };
+const config = { entityType: "dooel" as const, sector: "bakery-food" as const, includeVat: true };
 describe("Studio editing rules", () => {
   it.each([ ["po-auth-founder", "po-auth-agent"], ["po-type-dooel", "po-type-doo"], ["rdo-first-reg", "rdo-change"], ["ddv-voluntary", "ddv-mandatory"] ])("selects only one option in %s", (first, second) => {
     expect(updateDocumentChoice({ [first]: true }, second, true)).toEqual({ [first]: false, [second]: true, ...(first.startsWith("po-type-") ? { "po-type-tp": false, "po-type-ad": false, "po-type-jtd": false, "po-type-kd": false, "po-type-branch": false, "po-type-other": false } : {}) });
@@ -41,7 +41,7 @@ describe("Studio editing rules", () => {
     fireEvent.click(screen.getByRole("radio", { name: "ДОО (2+ содружници)" }));
     expect(screen.getByRole("radio", { name: "ДООЕЛ (1 основач)" })).toHaveAttribute("aria-checked", "false");
     fireEvent.click(screen.getByRole("button", { name: "Следен документ" }));
-    expect(screen.getByText(/Отворање пекара \(ДОО\)/)).toBeVisible();
+    expect(screen.getByRole("button", { name: /Отвори документ 2: Договор \/ Одлука/ })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Назад" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Започнување нов бизнис" })).toBeVisible());
     expect(onClose).not.toHaveBeenCalled();

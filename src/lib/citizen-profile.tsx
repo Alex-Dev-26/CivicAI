@@ -123,17 +123,73 @@ export const SECTOR_PROFILE_DEFAULTS: Record<
   },
 };
 
+export const DEMO_CITIZEN_PROFILE: Partial<CitizenProfileData> = {
+  firstName: "Александар",
+  lastName: "Гапковски",
+  fullName: "Александар Гапковски",
+  embg: "1408995450027",
+  citizenship: "Република Северна Македонија",
+  occupation: "Дипломиран економист",
+  street: "Бул. Партизански одреди",
+  houseNumber: "42",
+  entrance: "1",
+  apartment: "8",
+  address: "Бул. Партизански одреди бр. 42",
+  city: "Скопје",
+  postalCode: "1000",
+  municipality: "Карпош",
+  country: "РС Македонија",
+  phone: "+389 70 234 567",
+  email: "aleksandar.gapkovski@primer.mk",
+  website: "www.zlatnoklasje.mk",
+  companyName: "ЗЛАТНО КЛАСЈЕ",
+  shortName: "ЗЛАТНО КЛАСЈЕ",
+  companyStreet: "Ул. Орце Николов",
+  companyHouseNumber: "118",
+  companyCity: "Скопје",
+  companyMunicipality: "Центар",
+  companyAddress: "Ул. Орце Николов бр. 118, Центар, Скопје",
+  nkdCode: "10.71",
+  activity: "Производство на леб; производство на свежи печива и слатки",
+  foundingCapital: "5.000",
+  capitalCurrency: "EUR",
+  bankName: "Комерцијална банка АД Скопје",
+  bankAccount: "300000001234567",
+  accountantName: "Елена Стојановска (Актива ДООЕЛ)",
+  accountantEmbg: "2408987455012",
+  coFounders: "Ана Николовска (50% удел — 2.500 EUR)",
+  coFounderEmbg: "1903995455024",
+  coFounderShare: "2.500 EUR (50%)",
+  estimatedTurnover: "3.200.000",
+  startDate: "15.12.2026",
+  facilityType: "Занаетчиска пекара — производствен и продажен објект",
+  facilitySizeM2: "85 м²",
+  facilityCapacity: "450 печива дневно",
+};
+
 export function normalizeProfileDerivatives(
   input: Partial<CitizenProfileData>,
 ): Partial<CitizenProfileData> {
   const next: Partial<CitizenProfileData> = { ...input };
   const full = (next.fullName ?? "").trim();
-  if (full && (!next.firstName || !next.lastName)) {
+  const fn = (next.firstName ?? "").trim();
+  const ln = (next.lastName ?? "").trim();
+
+  if (fn && ln && full && full !== `${fn} ${ln}`) {
+    // If fullName was updated directly, sync firstName & lastName from fullName
     const parts = full.split(/\s+/);
-    if (!next.firstName && parts[0]) next.firstName = parts[0];
-    if (!next.lastName && parts.length > 1) next.lastName = parts.slice(1).join(" ");
-  } else if (!full && (next.firstName || next.lastName)) {
-    next.fullName = `${next.firstName ?? ""} ${next.lastName ?? ""}`.trim();
+    if (parts.length >= 2) {
+      next.firstName = parts[0]!;
+      next.lastName = parts.slice(1).join(" ");
+    } else {
+      next.firstName = parts[0]!;
+    }
+  } else if (full && (!fn || !ln)) {
+    const parts = full.split(/\s+/);
+    if (!fn && parts[0]) next.firstName = parts[0];
+    if (!ln && parts.length > 1) next.lastName = parts.slice(1).join(" ");
+  } else if (!full && (fn || ln)) {
+    next.fullName = `${fn} ${ln}`.trim();
   }
 
   if (next.companyName && !next.shortName) {
@@ -202,10 +258,18 @@ type CitizenProfileContextValue = {
 
 const CitizenProfileContext = createContext<CitizenProfileContextValue | null>(null);
 
-export function CitizenProfileProvider({ children }: { children: ReactNode }) {
+export function CitizenProfileProvider({
+  children,
+  initialProfile,
+}: {
+  children: ReactNode;
+  initialProfile?: Partial<CitizenProfileData> | undefined;
+}) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [profile, setProfile] = useState<Partial<CitizenProfileData>>({});
+  const [profile, setProfile] = useState<Partial<CitizenProfileData>>(() =>
+    initialProfile ? normalizeProfileDerivatives(initialProfile) : {},
+  );
   const [customSections, setCustomSections] = useState<ProfileSection[]>([]);
   const [vaultSecret, setVaultSecret] = useState<string>("");
   const [lockedEnvelope, setLockedEnvelope] = useState<EncryptedProfileEnvelope | null>(null);

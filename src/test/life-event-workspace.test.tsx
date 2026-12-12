@@ -51,14 +51,11 @@ describe("Citizen workspace state", () => {
     expect(screen.getByText(/Се компајлираат сите потребни документи/)).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /Отвори веднаш/ }));
 
-    // 2. Document 1 active in header sketches, title outside A4, and bare "1/5" widget on the right
+    // 2. Document 1 active in header sketches and bare "1/5" widget on the right
     expect(
       screen.getByRole("button", { name: /Отвори документ 1: Образец ПО/ }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("1/5")).toBeDefined();
-    expect(
-      screen.getByRole("heading", { name: /Пријава за основање \(ДООЕЛ\) \(Образец ПО\)/ }),
-    ).toBeDefined();
 
     // 3. Borderless caret-only input with ellipsis truncation class & real clickable checkboxes
     const lastNameInput = screen.getByRole("textbox", { name: "Презиме на подносител" });
@@ -86,8 +83,6 @@ describe("Citizen workspace state", () => {
     expect(
       screen.getByRole("button", { name: /Отвори документ 2: Одлука ЗТД/ }),
     ).toHaveAttribute("aria-pressed", "true");
-    expect(
-      screen.getByRole("heading", { name: /Одлука и Изјава за основање \(Одлука ЗТД\)/ }),
-    ).toBeDefined();
+    expect(screen.getByText("О Д Л У К А")).toBeDefined();
   });
 });
