@@ -1,27 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Mic, Square } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { ImagePlus, Loader2, Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-type BrowserSpeechRecognition = {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((event: { error?: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-
-function createSpeechRecognition(): BrowserSpeechRecognition | null {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as {
-    SpeechRecognition?: new () => BrowserSpeechRecognition;
-    webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-  };
-  const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-  return Ctor ? new Ctor() : null;
-}
+import { transcribeVoiceAI } from "@/lib/civic-ai.functions";
 
 export function readImageFileAsDataUrl(file: File): Promise<string> {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
@@ -38,10 +19,126 @@ export function readImageFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result ?? "");
+      const idx = result.indexOf(",");
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error("Не успеа читањето на аудио снимката."));
+    reader.readAsDataURL(blob);
+  });
+}
+
 /**
- * Direct no-Python Image & Voice controls for Chat:
- * - Image upload attaches the image into chat so the Vision AI can look at it directly.
- * - Voice input uses native browser Web Speech API (`mk-MK`) with zero sidecar required.
+ * Reusable Macedonian Voice-In button powered by MediaRecorder + Gemini `gemini-transcribe-1` (`v1beta`).
+ * Works in any modern browser without localhost:8000 Python sidecar.
+ */
+export function VoiceMicButton({
+  disabled,
+  compact = false,
+  onTextRecognized,
+  onError,
+}: {
+  disabled?: boolean | undefined;
+  compact?: boolean | undefined;
+  onTextRecognized: (text: string) => void;
+  onError?: ((message: string | null) => void) | undefined;
+}) {
+  const transcribe = useServerFn(transcribeVoiceAI);
+  const [recording, setRecording] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    return () => {
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        recorderRef.current.stop();
+      }
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  async function toggleRecording() {
+    onError?.(null);
+    if (recording) {
+      recorderRef.current?.stop();
+      setRecording(false);
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      onError?.("Вашиот прелистувач не поддржува снимање звук.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      chunksRef.current = [];
+
+      const recorder = new MediaRecorder(stream);
+      recorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        const mimeType = recorder.mimeType || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: mimeType });
+        chunksRef.current = [];
+        if (blob.size === 0) return;
+
+        setBusy(true);
+        try {
+          const audioBase64 = await blobToBase64(blob);
+          const res = await transcribe({ data: { audioBase64, mimeType } });
+          if (res.text.trim()) onTextRecognized(res.text.trim());
+        } catch (err) {
+          onError?.(err instanceof Error ? err.message : "Не успеа препознавањето на говорот.");
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      recorder.start();
+      setRecording(true);
+    } catch {
+      onError?.("Нема пристап до микрофонот. Дозволете микрофон во прелистувачот.");
+    }
+  }
+
+  return (
+    <Button
+      type="button"
+      variant={recording ? "destructive" : compact ? "ghost" : "outline"}
+      size="icon"
+      className={compact ? "h-8 w-8 shrink-0 cursor-pointer rounded-full" : "h-12 w-12 shrink-0 cursor-pointer"}
+      disabled={Boolean(disabled) || busy}
+      onClick={() => void toggleRecording()}
+      aria-label={recording ? "Стопирај снимање" : "Гласовно прашање"}
+      title={recording ? "Стопирај снимање" : "Гласовно прашање (македонски)"}
+    >
+      {busy ? (
+        <Loader2 className={compact ? "h-3.5 w-3.5 animate-spin" : "h-4 w-4 animate-spin"} />
+      ) : recording ? (
+        <Square className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+      ) : (
+        <Mic className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+      )}
+    </Button>
+  );
+}
+
+/**
+ * Direct no-Python Image & Voice controls for Chat.
  */
 export function DirectMediaControls({
   disabled,
@@ -54,15 +151,7 @@ export function DirectMediaControls({
   onTextRecognized: (text: string) => void;
   onError?: ((message: string | null) => void) | undefined;
 }) {
-  const [recording, setRecording] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
-
-  useEffect(() => {
-    return () => {
-      recognitionRef.current?.stop();
-    };
-  }, []);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -75,58 +164,6 @@ export function DirectMediaControls({
       onImageSelected({ dataUrl, name: file.name });
     } catch (err) {
       onError?.(err instanceof Error ? err.message : "Не успеа вчитувањето на сликата.");
-    }
-  }
-
-  function toggleVoice() {
-    onError?.(null);
-    if (recording) {
-      recognitionRef.current?.stop();
-      setRecording(false);
-      return;
-    }
-
-    const rec = createSpeechRecognition();
-    if (!rec) {
-      onError?.("Вашиот прелистувач не поддржува гласовен внес (користете Chrome или Edge).");
-      return;
-    }
-
-    rec.lang = "mk-MK";
-    rec.interimResults = false;
-    rec.continuous = false;
-
-    rec.onresult = (event) => {
-      const parts: string[] = [];
-      for (let i = 0; i < event.results.length; i += 1) {
-        const transcript = event.results[i]?.[0]?.transcript?.trim();
-        if (transcript) parts.push(transcript);
-      }
-      if (parts.length > 0) {
-        onTextRecognized(parts.join(" "));
-      }
-    };
-
-    rec.onerror = (event) => {
-      setRecording(false);
-      if (event.error === "not-allowed") {
-        onError?.("Нема пристап до микрофонот. Дозволете микрофон во прелистувачот.");
-      } else if (event.error !== "no-speech" && event.error !== "aborted") {
-        onError?.("Не успеа препознавањето на говорот. Обидете се повторно.");
-      }
-    };
-
-    rec.onend = () => {
-      setRecording(false);
-    };
-
-    recognitionRef.current = rec;
-    try {
-      rec.start();
-      setRecording(true);
-    } catch {
-      setRecording(false);
-      onError?.("Не можев да го стартувам микрофонот.");
     }
   }
 
@@ -145,25 +182,18 @@ export function DirectMediaControls({
         variant="outline"
         size="icon"
         className="h-12 w-12 shrink-0 cursor-pointer"
-        disabled={Boolean(disabled) || recording}
+        disabled={Boolean(disabled)}
         onClick={() => fileInputRef.current?.click()}
         aria-label="Прикачи слика"
         title="Прикачи слика во разговорот"
       >
         <ImagePlus className="h-4 w-4" />
       </Button>
-      <Button
-        type="button"
-        variant={recording ? "destructive" : "outline"}
-        size="icon"
-        className="h-12 w-12 shrink-0 cursor-pointer"
-        disabled={Boolean(disabled)}
-        onClick={toggleVoice}
-        aria-label={recording ? "Стопирај снимање" : "Гласовно прашање"}
-        title={recording ? "Стопирај снимање" : "Гласовно прашање (македонски)"}
-      >
-        {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-      </Button>
+      <VoiceMicButton
+        disabled={disabled}
+        onTextRecognized={onTextRecognized}
+        onError={onError}
+      />
     </>
   );
 }

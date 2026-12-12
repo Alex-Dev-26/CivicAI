@@ -27,10 +27,14 @@ const STRONG_MATCH_RANK_THRESHOLD = 0.07;
 const VERIFY_TIMEOUT_MS = 3500;
 const embeddingCache = new Map<string, number[]>();
 
+function getApiKey() {
+  const apiKey = process.env["GEMINI_API_KEY"] || process.env["LLM_API_KEY"];
+  if (!apiKey) throw new Error("GEMINI_API_KEY or LLM_API_KEY is required");
+  return apiKey;
+}
+
 function getLLMClient() {
-  const apiKey = process.env["LLM_API_KEY"];
-  if (!apiKey) throw new Error("LLM_API_KEY is required");
-  return new OpenAI({ apiKey, baseURL: LLM_BASE_URL, maxRetries: 0 });
+  return new OpenAI({ apiKey: getApiKey(), baseURL: LLM_BASE_URL, maxRetries: 0 });
 }
 
 function getThinkingExtraBody(model: string) {
@@ -760,17 +764,95 @@ function pcmToWavBase64(pcmBase64: string, sampleRate = 24000): string {
   return Buffer.concat([header, pcm]).toString("base64");
 }
 
+function stripMarkdownForSpeech(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[*_~#>]+/g, " ")
+    .replace(/^\s*[-•]\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export const transcribeVoiceAI = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        audioBase64: z.string().min(16).max(12_000_000),
+        mimeType: z
+          .string()
+          .regex(/^audio\/(webm|mp3|mpeg|mp4|ogg|wav|x-m4a)(;.*)?$/i),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }): Promise<{ text: string }> => {
+    const apiKey = getApiKey();
+    const cleanMime = data.mimeType.split(";")[0]!.trim().toLowerCase();
+    const candidates = [
+      process.env["STT_MODEL"]?.trim(),
+      "gemini-transcribe-1",
+      RESEARCH_MODEL,
+    ].filter((m): m is string => Boolean(m));
+
+    for (const model of [...new Set(candidates)]) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(20_000),
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    {
+                      text: "Транскрибирај го говорот од ова аудио точно на македонски јазик (кирилица). Врати само транскрибиран текст без коментари.",
+                    },
+                    {
+                      inlineData: {
+                        mimeType: cleanMime,
+                        data: data.audioBase64,
+                      },
+                    },
+                  ],
+                },
+              ],
+            }),
+          },
+        );
+        if (!res.ok) continue;
+        const json = (await res.json()) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[];
+        };
+        const text =
+          json.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text ?? "")
+            .join(" ")
+            .trim() ?? "";
+        if (text) return { text };
+      } catch {
+        // Try next candidate STT model
+      }
+    }
+
+    throw new Error("Не успеа препознавањето на говорот.");
+  });
+
 export const speakMacedonianAI = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z.object({ text: z.string().trim().min(1).max(2000) }).parse(input),
   )
   .handler(async ({ data }): Promise<{ audioDataUrl: string }> => {
-    const apiKey = process.env["LLM_API_KEY"];
-    if (!apiKey) throw new Error("LLM_API_KEY is required");
+    const apiKey = getApiKey();
+    const verbatimText = stripMarkdownForSpeech(data.text);
+    if (!verbatimText) throw new Error("Нема текст за читање.");
 
     const candidates = [
       process.env["TTS_MODEL"]?.trim(),
       "gemini-3.8-flash-lite-tts",
+      "gemini-3.8-flash-tts",
       "gemini-2.5-flash-preview-tts",
     ].filter((m): m is string => Boolean(m));
 
@@ -785,7 +867,7 @@ export const speakMacedonianAI = createServerFn({ method: "POST" })
             body: JSON.stringify({
               contents: [
                 {
-                  parts: [{ text: data.text }],
+                  parts: [{ text: verbatimText }],
                 },
               ],
               generationConfig: {

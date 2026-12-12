@@ -13,6 +13,8 @@ import { askDocumentAI } from "@/lib/civic-ai.functions";
 import { sanitizeCitizenText } from "@/lib/privacy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VoiceMicButton } from "@/components/DirectMediaControls";
+import { TtsSpeakButton } from "@/components/MultimodalControls";
 
 function renderInlineBold(text: string): ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
@@ -108,6 +110,7 @@ export function DocumentAssistant({
   const mutation = useMutation({ mutationFn: ask });
   const [question, setQuestion] = useState("");
   const [quote, setQuote] = useState("");
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [shrunk, setShrunk] = useState(false);
   const [selection, setSelection] = useState<{ text: string; x: number; y: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -246,14 +249,21 @@ export function DocumentAssistant({
                 <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
                   Одговор
                 </span>
-                <button
-                  type="button"
-                  aria-label="Затвори одговор"
-                  onClick={() => mutation.reset()}
-                  className="cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <TtsSpeakButton
+                    text={[mutation.data.summary, mutation.data.explanation]
+                      .filter(Boolean)
+                      .join("\n")}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Затвори одговор"
+                    onClick={() => mutation.reset()}
+                    className="cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
               <FormattedAnswerText text={mutation.data.summary} />
@@ -307,8 +317,14 @@ export function DocumentAssistant({
             </div>
           )}
 
+          {voiceError && (
+            <p role="alert" className="px-1 text-[11px] text-destructive">
+              {voiceError}
+            </p>
+          )}
+
           <form
-            className="flex items-center gap-1.5 rounded-full border border-border bg-background px-2 py-1 shadow-2xs focus-within:border-primary/50"
+            className="flex items-center gap-1 rounded-full border border-border bg-background px-1.5 py-1 shadow-2xs focus-within:border-primary/50"
             onSubmit={(e) => {
               e.preventDefault();
               const cleanQuestion = sanitizeCitizenText(question.trim());
@@ -324,6 +340,15 @@ export function DocumentAssistant({
               });
             }}
           >
+            <VoiceMicButton
+              compact
+              disabled={mutation.isPending}
+              onError={setVoiceError}
+              onTextRecognized={(recognized) => {
+                setQuestion((prev) => (prev.trim() ? `${prev.trim()} ${recognized}` : recognized));
+                inputRef.current?.focus();
+              }}
+            />
             <Input
               ref={inputRef}
               aria-label="Прашање за документот"
