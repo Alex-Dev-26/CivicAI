@@ -7,6 +7,7 @@ import { CITIZEN_FIELDS, LIFE_EVENTS, type LifeEvent, type LifeEventId, type Wal
 import { buildFormsHtml, prepareLifeEventForms, validateWallet, type CitizenWallet, type PreparedForm } from "@/lib/life-event-forms";
 import { EMBG_MASK } from "@/lib/privacy";
 import { BusinessDocumentStudio } from "@/components/BusinessDocumentStudio";
+import { NewbornDocumentStudio } from "@/components/NewbornDocumentStudio";
 
 export function LifeEventSelector({ onSelect }: { onSelect: (id: LifeEventId) => void }) {
   return (
@@ -97,7 +98,8 @@ export function LifeEventWorkspace({ event, onClose }: { event: LifeEvent | unde
   return (
     <>
       <BusinessDocumentStudio active={event?.id === "nov-biznis"} onClose={onClose} />
-      {event && event.id !== "nov-biznis" && (
+      <NewbornDocumentStudio active={event?.id === "novorodence"} onClose={onClose} />
+      {event && event.id !== "nov-biznis" && event.id !== "novorodence" && (
     <main className="life-event-workspace mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="workspace-controls">
         <div className="flex flex-wrap items-center justify-between gap-3">
