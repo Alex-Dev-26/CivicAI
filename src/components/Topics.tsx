@@ -80,7 +80,7 @@ export function Topics({
                     key={topic.id}
                     variant="outline"
                     onClick={() => showTopic(topic)}
-                    className="h-auto min-h-36 min-w-0 flex-col items-start justify-start gap-2 whitespace-normal rounded-lg bg-card p-4 text-left shadow-none hover:border-primary/30 hover:bg-interaction"
+                    className="h-auto min-h-28 min-w-0 flex-col items-start justify-start gap-2 whitespace-normal rounded-lg border border-[#f0e4ce] border-l-4 border-l-gold bg-cream p-4 text-left shadow-[0_1px_2px_rgba(80,50,0,0.06)] hover:border-gold hover:bg-white"
                   >
                     <topic.icon className="text-primary" />
                     <span className="break-words font-semibold">{topic.name}</span>
@@ -173,7 +173,7 @@ export function Topics({
                     key={topic.id}
                     variant="outline"
                     onClick={() => setSelected(topic)}
-                    className="h-auto min-h-28 min-w-0 justify-start gap-3 whitespace-normal rounded-lg p-4 text-left shadow-none"
+                    className="h-auto min-h-28 min-w-0 justify-start gap-3 whitespace-normal rounded-lg border border-[#f0e4ce] border-l-4 border-l-gold bg-cream p-4 text-left shadow-[0_1px_2px_rgba(80,50,0,0.06)] hover:border-gold hover:bg-white"
                   >
                     <topic.icon className="shrink-0 text-primary" />
                     <span className="flex-1">

@@ -144,7 +144,7 @@ export function DirectMediaControls({
         type="button"
         variant="outline"
         size="icon"
-        className="h-12 w-12 shrink-0 cursor-pointer"
+        className="h-12 w-12 shrink-0 cursor-pointer rounded-full"
         disabled={Boolean(disabled) || recording}
         onClick={() => fileInputRef.current?.click()}
         aria-label="Прикачи слика"
@@ -156,7 +156,7 @@ export function DirectMediaControls({
         type="button"
         variant={recording ? "destructive" : "outline"}
         size="icon"
-        className="h-12 w-12 shrink-0 cursor-pointer"
+        className="h-12 w-12 shrink-0 cursor-pointer rounded-full"
         disabled={Boolean(disabled)}
         onClick={toggleVoice}
         aria-label={recording ? "Стопирај снимање" : "Гласовно прашање"}
