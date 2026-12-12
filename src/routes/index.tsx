@@ -38,7 +38,7 @@ function Index() {
   return (
     <CitizenProfileProvider initialProfile={DEMO_CITIZEN_PROFILE}>
       <div className="min-h-screen">
-        <header className={`site-header border-b border-border ${lifeEventId === "nov-biznis" ? "hidden" : ""}`}>
+        <header className={`site-header border-b border-border ${lifeEventId === "nov-biznis" || lifeEventId === "novorodence" ? "hidden" : ""}`}>
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-6 py-3.5">
             <div className="flex items-center gap-2">
               <Landmark className="h-6 w-6 text-primary" />

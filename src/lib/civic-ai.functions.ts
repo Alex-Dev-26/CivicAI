@@ -10,6 +10,8 @@ import {
   COMMON_BUSINESS_RULES,
   DOCUMENT_AI_SYSTEM_PROMPT,
   DOCUMENT_LEGAL_CONTEXT,
+  NEWBORN_COMMON_RULES,
+  resolveNewbornLegalContext,
 } from "@/lib/document-ai-context";
 import { safeProfileUpdates, type ProfileUpdate } from "@/lib/profile-sections";
 import { z } from "zod";
@@ -547,7 +549,8 @@ export const askDocumentAI = createServerFn({ method: "POST" })
     return { question: sanitizeCitizenText(parsed.question), title: sanitizeCitizenText(parsed.title), quote: sanitizeCitizenText(parsed.quote) };
   })
   .handler(async ({ data }): Promise<CivicAnswer> => {
-    const docContext = resolveDocumentLegalContext(data.title);
+    const newbornContext = resolveNewbornLegalContext(data.title);
+    const docContext = newbornContext ?? resolveDocumentLegalContext(data.title);
     const userContent = [
       `АКТИВЕН ДОКУМЕНТ: ${data.title}`,
       data.quote ? `СЕЛЕКТИРАН ТЕКСТ / ПОЛЕ: „${data.quote}“` : "",
@@ -555,7 +558,7 @@ export const askDocumentAI = createServerFn({ method: "POST" })
       "",
       "ПРАВЕН КОНТЕКСТ ЗА ДОКУМЕНТОТ:",
       docContext,
-      COMMON_BUSINESS_RULES,
+      newbornContext ? NEWBORN_COMMON_RULES : COMMON_BUSINESS_RULES,
     ]
       .filter(Boolean)
       .join("\n");
