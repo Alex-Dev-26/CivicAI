@@ -51,10 +51,16 @@ export function Chat({
   preset,
   onBusyChange,
   onLifeEvent,
+  placeholder,
+  emptyHint,
+  className,
 }: {
   preset: { text: string; id: number } | null;
   onBusyChange?: (busy: boolean) => void;
   onLifeEvent?: (id: LifeEventId) => void;
+  placeholder?: string;
+  emptyHint?: string;
+  className?: string;
 }) {
   const ask = useServerFn(askCivicAI);
   const askImage = useServerFn(askCivicImageAI);
@@ -246,7 +252,7 @@ export function Chat({
           void attachImageFile(file);
         }
       }}
-      className="relative flex h-[78vh] min-w-0 flex-col rounded-xl border border-border bg-card shadow-sm"
+      className={`relative flex h-[54vh] min-h-[380px] max-h-[680px] min-w-0 flex-col rounded-2xl border border-border bg-card shadow-[0_8px_30px_rgb(15,23,42,0.06)] transition-shadow ${className ?? ""}`}
     >
       {/* Full-Chat Drop Overlay */}
       {draggingFile && (
@@ -259,14 +265,14 @@ export function Chat({
         </div>
       )}
 
-      <div className="border-b border-border px-5 py-3">
-        <h2 className="font-serif text-lg font-bold">Разговор со CivicAI</h2>
+      <div className="border-b border-border/80 px-5 py-3.5">
+        <h2 className="font-serif text-base font-semibold tracking-tight text-foreground">Разговор со CivicAI</h2>
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto p-5">
         {messages.length === 0 && (
-          <p className="text-muted-foreground">
-            Напишете прашање на македонски, на пример: „Кои документи ми требаат за лична карта?“
+          <p className="text-sm text-muted-foreground">
+            {emptyHint ?? "Напишете прашање на македонски, на пример: „Кои документи ми требаат за лична карта?“"}
           </p>
         )}
         {messages.map((m, i) =>
@@ -452,7 +458,9 @@ export function Chat({
             }
           }}
           placeholder={
-            pendingImage ? "Прашајте за сликата или Испрати…" : "Вашето прашање…"
+            pendingImage
+              ? "Прашајте за сликата или Испрати…"
+              : (placeholder ?? "Поставете прашање за државни услуги…")
           }
           className="min-h-[48px] max-h-[180px] resize-none overflow-y-auto bg-background"
           rows={1}

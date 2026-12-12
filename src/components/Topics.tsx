@@ -53,38 +53,39 @@ export function Topics({
   return (
     <div className="mt-10 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-serif text-xl font-bold">Популарни теми</h2>
+        <h2 className="font-serif text-base font-semibold tracking-tight text-foreground">Популарни теми</h2>
         <Button
           variant="link"
-          className="px-0"
+          size="sm"
+          className="px-0 text-xs font-medium"
           onClick={() => {
             setSelected(null);
             setOpen(true);
           }}
         >
-          Види ги сите <ArrowRight />
+          Види ги сите <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       </div>
       <Carousel
         setApi={setApi}
         opts={{ loop: true, align: "start" }}
-        className="mt-4"
+        className="mt-3"
         aria-label="Популарни теми"
       >
         <CarouselContent className="cursor-grab active:cursor-grabbing">
           {TOPIC_BATCHES.map((topics, index) => (
             <CarouselItem key={index} aria-label={`Група ${index + 1} од ${TOPIC_BATCHES.length}`}>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 px-0.5 py-2 sm:grid-cols-4">
                 {topics.map((topic) => (
                   <Button
                     key={topic.id}
                     variant="outline"
                     onClick={() => showTopic(topic)}
-                    className="h-auto min-h-36 min-w-0 flex-col items-start justify-start gap-2 whitespace-normal rounded-lg bg-card p-4 text-left shadow-none hover:border-primary/30 hover:bg-interaction"
+                    className="h-auto min-h-24 min-w-0 flex-col items-start justify-start gap-1.5 whitespace-normal rounded-2xl border-border/80 bg-card p-3.5 text-left shadow-[0_2px_10px_rgb(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/35 hover:bg-interaction hover:shadow-sm"
                   >
-                    <topic.icon className="text-primary" />
-                    <span className="break-words font-semibold">{topic.name}</span>
-                    <span className="text-xs font-normal text-muted-foreground">
+                    <topic.icon className="h-4 w-4 text-primary" />
+                    <span className="break-words text-xs font-semibold text-foreground">{topic.name}</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">
                       {topic.questions.length} прашања
                     </span>
                   </Button>
