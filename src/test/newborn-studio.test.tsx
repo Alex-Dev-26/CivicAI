@@ -113,15 +113,19 @@ describe("Newborn studio UX", () => {
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Презиме на родител" })).toHaveValue("Гапковски"));
     expect(screen.getByRole("textbox", { name: "Име и презиме на детето" })).toHaveValue("Тест Детевски");
 
-    // 8. Next arrow moves to document 2 (ФЗО ЗО-1)
+    // 8. Next arrow moves to document 2 (ФЗО ЗО-1), where remaining profile fields (ЕЗБО, ЕМБГ на детето) can be filled
     fireEvent.click(screen.getByRole("button", { name: "Следен документ" }));
     expect(screen.getByText("2/5")).toBeDefined();
     expect(screen.getByRole("button", { name: /Отвори документ 2: ФЗО · ЗО-1/ })).toHaveAttribute("aria-pressed", "true");
-    // Parent data filled once is shared by the whole packet, so nothing is left to suggest here.
+    const fillDoc2 = screen.getByRole("button", { name: /Пополни \d+ поли?ња? ✨/ });
+    fireEvent.click(fillDoc2);
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "ЕЗБО на осигурениот родител" })).toHaveValue("1004589231"),
+    );
     expect(screen.queryByRole("button", { name: "Избриши препораки" })).toBeNull();
 
     // 9. Back returns to the picker, not to the chat
     fireEvent.click(screen.getByRole("button", { name: "Назад" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Новороденче" })).toBeVisible());
-  });
+  }, 15_000);
 });

@@ -177,7 +177,7 @@ export const NEWBORN_DOCUMENT_CATALOG: Record<NewbornDocumentId, NewbornDocument
     fee: "На порталот не е дефиниран надоместок.",
     theme: "csr-plum",
     sourceUrl: "https://uslugi.gov.mk/service/Еднократна-парична-помош-за-новороденче-5457",
-    fields: [...parentCore, "bankAccount", "childName", "childBirthDate", "childBirthPlace", "birthOrder"],
+    fields: [...parentCore, "bankAccount", "childName", "childBirthDate", "childBirthPlace"],
   },
   "fzo-porodilno": {
     id: "fzo-porodilno",
@@ -241,12 +241,14 @@ export function getNewbornDocumentStats(
 }
 
 /**
- * AI ghost suggestions come ONLY from the parent's own saved profile.
- * Child data is never suggested, saved or sent anywhere.
+ * Builds ghost suggestions for newborn documents from the citizen's saved profile.
+ * Excludes unrelated fields (e.g., company data).
  */
 export function buildNewbornPreviewValues(profile: Partial<CitizenProfileData>): NewbornValues {
   const preview: NewbornValues = {};
-  for (const key of NEWBORN_PARENT_FIELDS) {
+  const allowed: NewbornFieldKey[] = [...NEWBORN_PARENT_FIELDS, ...NEWBORN_CHILD_FIELDS];
+  for (const key of allowed) {
+    if (key === "birthOrder") continue;
     const value = (profile[key] ?? "").trim();
     if (value) preview[key] = value;
   }

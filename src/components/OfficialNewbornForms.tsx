@@ -93,7 +93,7 @@ function NewbornEmbgBoxes({
     emit(chars.join("").trimEnd());
   }
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-sm border border-stone-800 bg-white">
+    <div role="group" aria-label={label} className="inline-flex overflow-hidden rounded-[4px] border border-stone-800 bg-white">
       {Array.from({ length: 13 }, (_, index) => (
         <input
           key={index}
@@ -137,7 +137,7 @@ function NewbornEmbgBoxes({
               }
             }
           }}
-          className="h-6 w-5 min-w-0 border-0 border-r border-stone-400 bg-transparent p-0 text-center font-mono text-xs font-bold text-stone-900 outline-none last:border-r-0 placeholder:font-normal placeholder:text-stone-400 focus:bg-stone-100 sm:w-5.5"
+          className="h-6 w-5 min-w-0 rounded-none border-0 border-r border-stone-400 bg-transparent p-0 text-center font-mono text-xs font-bold text-stone-900 outline-none last:border-r-0 placeholder:font-normal placeholder:text-stone-400 focus:bg-stone-100 sm:w-5.5"
         />
       ))}
     </div>

@@ -41,6 +41,12 @@ export type CitizenProfileData = {
   phone: string;
   email: string;
   website: string;
+  insuranceNumber: string;
+  otherParent: string;
+  childName: string;
+  childBirthDate: string;
+  childBirthPlace: string;
+  childEmbg: string;
   companyName: string;
   companyNameLatin: string;
   shortName: string;
@@ -180,6 +186,12 @@ export const DEMO_CITIZEN_PROFILE: Partial<CitizenProfileData> = {
   phone: "+389 70 234 567",
   email: "aleksandar.gapkovski@primer.mk",
   website: "www.zlatnoklasje.mk",
+  insuranceNumber: "1004589231",
+  otherParent: "Марија Гапковска",
+  childName: "Лука Гапковски",
+  childBirthDate: "05.12.2026",
+  childBirthPlace: "Скопје",
+  childEmbg: "0512026450014",
   companyName: "ЗЛАТНО КЛАСЈЕ",
   companyNameLatin: "ZLATNO KLASJE",
   shortName: "ЗЛАТНО КЛАСЈЕ",
