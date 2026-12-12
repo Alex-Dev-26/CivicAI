@@ -5,7 +5,6 @@ import {
   createMemoryHistory,
   createRootRoute,
   createRouter,
-  rootRouteId,
 } from "@tanstack/react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { LandingPage } from "@/components/landing/LandingPage";
@@ -14,9 +13,10 @@ import { routeTree } from "@/routeTree.gen";
 afterEach(cleanup);
 
 describe("Landing page", () => {
-  it("is routed at /how-it-works", () => {
+  it("is the default page, with the chat at /chat", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
-    expect(router.matchRoutes("/how-it-works").at(-1)?.routeId).not.toBe(rootRouteId);
+    expect(router.matchRoutes("/").at(-1)?.routeId).toBe("/");
+    expect(router.matchRoutes("/chat").at(-1)?.routeId).toBe("/chat");
   });
 
   it("shows the six sections and sends visitors to the chat", async () => {
@@ -36,6 +36,6 @@ describe("Landing page", () => {
     ]) {
       expect(screen.getByRole("heading", { level: 2, name: title })).toBeDefined();
     }
-    expect(screen.getByRole("link", { name: /Прашај CivicAI/ }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: /Прашај CivicAI/ }).getAttribute("href")).toBe("/chat");
   });
 });

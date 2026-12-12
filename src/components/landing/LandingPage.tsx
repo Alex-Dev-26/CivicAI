@@ -28,7 +28,7 @@ function SectionHeading({ eyebrow, id, title }: { eyebrow: string; id: string; t
 function StartButton({ label = "Започни", className = "" }: { label?: string; className?: string }) {
   return (
     <Button asChild size="lg" className={`h-12 rounded-full px-7 font-semibold ${className}`}>
-      <Link to="/">
+      <Link to="/chat">
         {label} <ArrowRight className="h-4 w-4" />
       </Link>
     </Button>
@@ -56,7 +56,7 @@ export function LandingPage() {
             ))}
           </nav>
           <Button asChild className="rounded-full px-5 font-semibold">
-            <Link to="/">Започни</Link>
+            <Link to="/chat">Започни</Link>
           </Button>
         </div>
       </header>
