@@ -8,6 +8,7 @@ import {
   type NewbornFieldKey,
   type NewbornValues,
 } from "@/lib/newborn-documents";
+import { describeDaysLeft, toLocalDateString, type DatedPlanDeadline } from "@/lib/newborn-plan";
 
 export const NEWBORN_THEME_COLORS: Record<NewbornDocumentTheme, string> = {
   "uvmk-navy": "#1e3a5f",
@@ -210,6 +211,7 @@ export function OfficialNewbornFormPaper({
   onFieldChange,
   onCheckboxChange = () => {},
   dateStr,
+  personalDeadline = null,
 }: {
   doc: NewbornDocumentSpec;
   config: NewbornCompilationConfig;
@@ -220,6 +222,7 @@ export function OfficialNewbornFormPaper({
   onFieldChange: (key: NewbornFieldKey, value: string) => void;
   onCheckboxChange?: ((key: string, next: boolean) => void) | undefined;
   dateStr: string;
+  personalDeadline?: DatedPlanDeadline | null | undefined;
 }) {
   const color = NEWBORN_THEME_COLORS[doc.theme];
   const shared: SharedFieldProps = { values, previewValues, recentlyFilledKeys, onChange: onFieldChange };
@@ -490,6 +493,21 @@ export function OfficialNewbornFormPaper({
         <p>
           <strong>Такса:</strong> {doc.fee}
         </p>
+        {personalDeadline && (
+          <p
+            role="status"
+            className={`rounded-lg px-2.5 py-1.5 font-semibold sm:col-span-2 print:hidden ${
+              personalDeadline.status === "overdue"
+                ? "bg-red-100 text-red-800"
+                : personalDeadline.status === "soon"
+                  ? "bg-amber-100 text-amber-900"
+                  : "bg-emerald-100 text-emerald-900"
+            }`}
+          >
+            Ваш рок: до {toLocalDateString(personalDeadline.date)} ({describeDaysLeft(personalDeadline.daysLeft)})
+            {personalDeadline.status === "overdue" ? ` · ${personalDeadline.overdueNote}` : ""}
+          </p>
+        )}
       </section>
 
       <footer className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-[#e7e5e4] pt-3 text-xs">

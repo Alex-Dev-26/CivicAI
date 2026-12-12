@@ -7,6 +7,8 @@ import { DocumentAssistant } from "@/components/DocumentAssistant";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { NewbornStartPicker } from "@/components/NewbornStartPicker";
 import { NEWBORN_THEME_COLORS, OfficialNewbornFormPaper } from "@/components/OfficialNewbornForms";
+import { NewbornPlanPanel } from "@/components/NewbornPlanPanel";
+import { getDocumentDeadline, parseBirthDate, startOfTodayUtc } from "@/lib/newborn-plan";
 import { useCitizenProfile } from "@/lib/citizen-profile";
 import {
   DEFAULT_NEWBORN_CONFIG,
@@ -183,6 +185,9 @@ export function NewbornDocumentStudio({
     }
     return map;
   }, [compiledDocs, docValues, basePreviewValues, dismissedPreviewDocs]);
+
+  const birthDate = parseBirthDate(docValues.childBirthDate);
+  const activeDeadline = getDocumentDeadline(activeDoc.id, birthDate, startOfTodayUtc());
 
   const nowDateStr = useMemo(() => {
     const now = new Date();
@@ -379,6 +384,15 @@ export function NewbornDocumentStudio({
                   <ArrowLeft className="h-4 w-4" /> Назад
                 </Button>
               </div>
+              <div className="right-0 sm:absolute">
+                <NewbornPlanPanel
+                  config={config}
+                  compiledDocs={compiledDocs}
+                  birthDateValue={docValues.childBirthDate ?? ""}
+                  onBirthDateChange={(value) => handleFieldChange("childBirthDate", value)}
+                  onOpenDocument={(doc) => setActiveDocId(doc.id)}
+                />
+              </div>
               <div
                 ref={stripRef}
                 role="tablist"
@@ -424,6 +438,7 @@ export function NewbornDocumentStudio({
                         previewValues={activePreviewValues}
                         recentlyFilledKeys={recentlyFilledKeys}
                         onFieldChange={handleFieldChange}
+                        personalDeadline={activeDeadline}
                       />
                       {activeStats.ghostPreviewCount > 0 && (
                         <div className="pointer-events-auto absolute bottom-3 right-4 z-10 print:hidden">
