@@ -1,4 +1,4 @@
-import type { NewbornCompilationConfig, NewbornDocumentId } from "@/lib/newborn-documents";
+import { hasNewbornAid, type NewbornCompilationConfig, type NewbornDocumentId } from "@/lib/newborn-documents";
 
 /**
  * Personal plan for the Новороденче studio: real deadline dates from the birth date,
@@ -74,8 +74,8 @@ export type PlanDeadline = {
 export type DatedPlanDeadline = PlanDeadline & { daysLeft: number; status: DeadlineStatus };
 
 /** Deadlines with a date, all anchored to the birth date (verified in life-events.ts). */
-export function buildNewbornDeadlines(birth: Date): PlanDeadline[] {
-  return [
+export function buildNewbornDeadlines(birth: Date, includeAid = true): PlanDeadline[] {
+  const deadlines: PlanDeadline[] = [
     {
       id: "uvmk-30",
       docId: "uvmk-upis",
@@ -113,6 +113,7 @@ export function buildNewbornDeadlines(birth: Date): PlanDeadline[] {
       overdueNote: "Ако прегледот не е направен, закажете термин кај педијатарот.",
     })),
   ];
+  return includeAid ? deadlines : deadlines.filter((d) => d.docId !== "csr-pomosh");
 }
 
 export function withStatus(deadlines: PlanDeadline[], today: Date, soonDays = 7): DatedPlanDeadline[] {
@@ -221,7 +222,7 @@ export function buildNewbornVisits(config: NewbornCompilationConfig): NewbornVis
       tip: "Може по уписот во УВМК, кога детето треба да патува.",
     });
   }
-  return visits;
+  return hasNewbornAid(config) ? visits : visits.filter((v) => v.id !== "csr");
 }
 
 function icsEscape(text: string): string {
@@ -257,9 +258,9 @@ function icsDate(date: Date): string {
  * Calendar file with all-day events and a reminder 3 days before each.
  * Deliberately contains NO child name, ЕМБГ or other personal data.
  */
-export function buildNewbornCalendarIcs(birth: Date, now = new Date()): string {
+export function buildNewbornCalendarIcs(birth: Date, now = new Date(), includeAid = true): string {
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-  const events = buildNewbornDeadlines(birth).map((d) =>
+  const events = buildNewbornDeadlines(birth, includeAid).map((d) =>
     [
       "BEGIN:VEVENT",
       `UID:civicai-novorodence-${d.id}-${icsDate(birth)}@civicai`,

@@ -180,7 +180,7 @@ export function LandingPage() {
             <div className="text-center">
               <SectionHeading eyebrow="Водени постапки" id="vodichi-title" title="Само документите што ти требаат" />
               <p className="mx-auto mt-4 max-w-xl leading-relaxed text-muted-foreground">
-                Одговори на три кратки прашања и CivicAI го составува пакетот за твојата ситуација.
+                Одговори на неколку кратки прашања и CivicAI го составува пакетот за твојата ситуација.
               </p>
             </div>
             <div className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">

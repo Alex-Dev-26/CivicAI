@@ -130,7 +130,7 @@ export function CustomSituationView({
           preset={preset}
           onBusyChange={setBusy}
           onLifeEvent={onLifeEvent}
-          placeholder="Опишете што ви се случи или што ви треба (можете и со глас или слика)…"
+          placeholder="Опишете ја вашата ситуација…"
           emptyHint="Изберете пример погоре или опишете ја вашата ситуација — CivicAI ќе ви даде чекори, документи и официјални извори."
           className="h-[58vh]"
         />

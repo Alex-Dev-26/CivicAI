@@ -31,7 +31,7 @@ Verified from `package.json` and `.env.example`:
      - `LLM_BASE_URL` (Dev: `https://generativelanguage.googleapis.com/v1beta/openai/`; Dec 12 VEZILKA: vLLM/OpenAI-compatible GPU endpoint)
      - `LLM_API_KEY` (Server-only secret; **NEVER** prefix with `VITE_` or import into client bundles)
      - `RESEARCH_MODEL` (Dev `.env.example`: `gemini-3.8-flash`; VEZILKA: `Qwen/Qwen3.8-27B-FP8`)
-     - `VERIFY_MODEL` (Dev `.env.example`: `gemini-4-hydrogen`; VEZILKA: `google/gemma-4-31B-it`)
+     - `VERIFY_MODEL` (Dev `.env.example`: `gemini-3.1-flash-lite`; VEZILKA: `google/gemma-4-31B-it`)
      - `EMBED_MODEL` (Dev `.env.example`: `gemini-embedding-2`; VEZILKA: `google/embeddinggemma-2`)
    - **NEVER** hardcode API keys, endpoint URLs, or production model IDs directly inside call sites—always read from the module-level env constants.
 3. **Single Server Function Boundary & End-to-End Request Pipeline (`src/lib/civic-ai.functions.ts`):**

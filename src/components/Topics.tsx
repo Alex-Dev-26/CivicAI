@@ -16,6 +16,11 @@ import {
 } from "@/components/ui/dialog";
 import { TOPICS, TOPIC_BATCHES, type Topic } from "@/lib/topics";
 
+// Macedonian uses the singular after numbers ending in 1, except 11.
+function questionCount(count: number) {
+  return `${count} ${count % 10 === 1 && count % 100 !== 11 ? "прашање" : "прашања"}`;
+}
+
 export function Topics({
   onQuestion,
   busy = false,
@@ -86,7 +91,7 @@ export function Topics({
                     <topic.icon className="h-4 w-4 text-primary" />
                     <span className="break-words text-xs font-semibold text-foreground">{topic.name}</span>
                     <span className="text-[11px] font-normal text-muted-foreground">
-                      {topic.questions.length} прашања
+                      {questionCount(topic.questions.length)}
                     </span>
                   </Button>
                 ))}
@@ -180,7 +185,7 @@ export function Topics({
                     <span className="flex-1">
                       <span className="block">{topic.name}</span>
                       <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                        {topic.questions.length} прашања
+                        {questionCount(topic.questions.length)}
                       </span>
                     </span>
                     <ChevronRight className="shrink-0 text-muted-foreground" />

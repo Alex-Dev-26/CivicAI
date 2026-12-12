@@ -7,6 +7,7 @@ import {
   DEFAULT_NEWBORN_CONFIG,
   buildNewbornPreviewValues,
   compileRequiredNewbornDocuments,
+  getDefaultNewbornCheckboxes,
   updateNewbornChoice,
 } from "@/lib/newborn-documents";
 import { resolveNewbornLegalContext } from "@/lib/document-ai-context";
@@ -37,8 +38,17 @@ describe("Newborn document packet", () => {
       "fzo-pediatar",
       "csr-pomosh",
     ]);
-    const all = compileRequiredNewbornDocuments({ union: "extramarital", employedParent: true, needsPassport: true });
+    const all = compileRequiredNewbornDocuments({ birthOrder: "second", union: "extramarital", employedParent: true, needsPassport: true });
     expect(all.map((d) => d.id)).toEqual(["uvmk-upis", "fzo-zo1", "fzo-pediatar", "csr-pomosh", "fzo-porodilno", "mvr-pasosh"]);
+  });
+
+  it("prepares the one-off aid sheet only for a first or second child", () => {
+    const ids = compileRequiredNewbornDocuments({ ...DEFAULT_NEWBORN_CONFIG, birthOrder: "third" }).map((d) => d.id);
+    expect(ids).toEqual(["uvmk-upis", "fzo-zo1", "fzo-pediatar"]);
+    expect(getDefaultNewbornCheckboxes({ ...DEFAULT_NEWBORN_CONFIG, birthOrder: "second" })).toMatchObject({
+      "csr-order-first": false,
+      "csr-order-second": true,
+    });
   });
 
   it("never suggests child data from the saved profile", () => {
@@ -54,7 +64,7 @@ describe("Newborn document packet", () => {
   });
 
   it("maps every newborn document title to its own legal context", () => {
-    for (const doc of compileRequiredNewbornDocuments({ union: "marital", employedParent: true, needsPassport: true })) {
+    for (const doc of compileRequiredNewbornDocuments({ birthOrder: "first", union: "marital", employedParent: true, needsPassport: true })) {
       expect(resolveNewbornLegalContext(doc.officialTitle)).toBeTruthy();
     }
     expect(resolveNewbornLegalContext("ПРИЈАВА ЗА УПИС НА ОСНОВАЊЕ НА СУБЈЕКТ")).toBeUndefined();
@@ -77,12 +87,12 @@ describe("Newborn studio UX", () => {
     expect(employedYes).toHaveAttribute("aria-pressed", "true");
 
     // 2. Compile, skip the 1.1s animation
-    fireEvent.click(screen.getByRole("button", { name: /Компајлирај потребни документи/ }));
-    expect(screen.getByText(/Се компајлираат сите потребни документи/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Подготви ги листовите/ }));
+    expect(screen.getByText(/Се составуваат подготвителните листови/)).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /Отвори веднаш/ }));
 
     // 3. Document 1 (УВМК) active, 5 documents with Н2 included
-    expect(screen.getByRole("button", { name: /Отвори документ 1: УВМК · Упис/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /Отвори лист 1: УВМК · Упис/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("1/5")).toBeDefined();
 
     // 4. Borderless caret-only input, child data typed directly
@@ -114,9 +124,9 @@ describe("Newborn studio UX", () => {
     expect(screen.getByRole("textbox", { name: "Име и презиме на детето" })).toHaveValue("Тест Детевски");
 
     // 8. Next arrow moves to document 2 (ФЗО ЗО-1), where remaining profile fields (ЕЗБО, ЕМБГ на детето) can be filled
-    fireEvent.click(screen.getByRole("button", { name: "Следен документ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Следен лист" }));
     expect(screen.getByText("2/5")).toBeDefined();
-    expect(screen.getByRole("button", { name: /Отвори документ 2: ФЗО · ЗО-1/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /Отвори лист 2: ФЗО · ЗО-1/ })).toHaveAttribute("aria-pressed", "true");
     const fillDoc2 = screen.getByRole("button", { name: /Пополни \d+ поли?ња? ✨/ });
     fireEvent.click(fillDoc2);
     await waitFor(() =>

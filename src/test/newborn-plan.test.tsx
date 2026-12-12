@@ -57,8 +57,8 @@ describe("Newborn deadlines", () => {
   });
 
   it("groups visits by place in dependency order", () => {
-    expect(buildNewbornVisits({ union: "marital", employedParent: false, needsPassport: false }).map((v) => v.id)).toEqual(["uvmk", "fzo", "pediatar", "csr"]);
-    const all = buildNewbornVisits({ union: "extramarital", employedParent: true, needsPassport: true });
+    expect(buildNewbornVisits({ birthOrder: "first", union: "marital", employedParent: false, needsPassport: false }).map((v) => v.id)).toEqual(["uvmk", "fzo", "pediatar", "csr"]);
+    const all = buildNewbornVisits({ birthOrder: "second", union: "extramarital", employedParent: true, needsPassport: true });
     expect(all.map((v) => v.id)).toEqual(["uvmk", "fzo", "pediatar", "csr", "mvr"]);
     expect(all[1]!.docIds).toEqual(["fzo-zo1", "fzo-porodilno"]);
     expect(all[0]!.bring.join(" ")).toContain("признавање татковство");

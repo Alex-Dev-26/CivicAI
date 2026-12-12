@@ -2,7 +2,12 @@ import { ArrowLeft, ArrowRight, Baby, Check, HelpCircle, Landmark } from "lucide
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProfileMenu } from "@/components/ProfileMenu";
-import { NEWBORN_UNION_OPTIONS, type NewbornCompilationConfig } from "@/lib/newborn-documents";
+import {
+  NEWBORN_BIRTH_ORDER_OPTIONS,
+  NEWBORN_UNION_OPTIONS,
+  hasNewbornAid,
+  type NewbornCompilationConfig,
+} from "@/lib/newborn-documents";
 
 function YesNo({
   value,
@@ -72,7 +77,7 @@ export function NewbornStartPicker({
                 <div>
                   <h1 className="font-serif text-2xl font-bold">Новороденче</h1>
                   <p className="text-xs text-muted-foreground">
-                    Одговорете на три прашања за да ги подготвиме точните барања за вашето дете.
+                    Одговорете на четири прашања за да ги составиме подготвителните листови за вашето дете.
                   </p>
                 </div>
               </div>
@@ -81,7 +86,7 @@ export function NewbornStartPicker({
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    aria-label="Кои документи се подготвуваат?"
+                    aria-label="Кои листови се подготвуваат?"
                     className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-primary"
                   >
                     <HelpCircle className="h-4 w-4" />
@@ -92,12 +97,12 @@ export function NewbornStartPicker({
                   align="end"
                   className="max-w-xs rounded-xl border border-border bg-popover p-3 text-xs leading-relaxed text-popover-foreground shadow-lg"
                 >
-                  <p className="font-semibold">Секогаш се подготвуваат:</p>
+                  <p className="font-semibold">Подготвителни листови:</p>
                   <ul className="mt-1.5 space-y-1">
                     <li>УВМК — упис во матична книга на родени</li>
                     <li>ФЗО — здравствено осигурување (ЗО-1)</li>
                     <li>ФЗО — избор на педијатар</li>
-                    <li>ЦСР — еднократна помош (рок 3 месеци)</li>
+                    <li>ЦСР — еднократна помош, само за прво и второ дете (рок 3 месеци)</li>
                   </ul>
                   <p className="mt-2 text-muted-foreground">ЕМБГ на детето се доделува автоматски со уписот.</p>
                 </TooltipContent>
@@ -106,7 +111,39 @@ export function NewbornStartPicker({
 
             <div className="mt-6">
               <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                1. Заедница на родителите
+                1. Кое дете по ред е?
+              </label>
+              <div role="radiogroup" aria-label="Кое дете по ред е?" className="grid gap-2.5 sm:grid-cols-3">
+                {NEWBORN_BIRTH_ORDER_OPTIONS.map((opt) => {
+                  const selected = config.birthOrder === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => onChange({ ...config, birthOrder: opt.id })}
+                      className={`cursor-pointer rounded-xl border p-3 text-left text-xs transition-all ${
+                        selected
+                          ? "border-primary bg-interaction font-semibold ring-1 ring-primary/25"
+                          : "border-border bg-background text-muted-foreground hover:border-primary/35"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {!hasNewbornAid(config) && (
+                <p role="status" className="mt-2 text-[11px] text-muted-foreground">
+                  Еднократната помош е само за прво и второ живородено дете, па барањето за неа не се подготвува.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-6">
+              <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                2. Заедница на родителите
               </label>
               <div role="radiogroup" aria-label="Заедница на родителите" className="grid gap-2.5 sm:grid-cols-2">
                 {NEWBORN_UNION_OPTIONS.map((opt) => {
@@ -137,7 +174,7 @@ export function NewbornStartPicker({
 
             <div className="mt-6">
               <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                2. Вработен родител (породилно отсуство)
+                3. Вработен родител (породилно отсуство)
               </label>
               <YesNo
                 value={config.employedParent}
@@ -149,7 +186,7 @@ export function NewbornStartPicker({
 
             <div className="mt-6">
               <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                3. Пасош за детето (до 4 год.)
+                4. Пасош за детето (до 4 год.)
               </label>
               <YesNo
                 value={config.needsPassport}
@@ -161,7 +198,7 @@ export function NewbornStartPicker({
 
             <div className="mt-7 flex justify-end">
               <Button type="button" onClick={onStartCompile} className="h-11 rounded-xl px-6 font-semibold">
-                Компајлирај потребни документи <ArrowRight className="h-4 w-4" />
+                Подготви ги листовите <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>

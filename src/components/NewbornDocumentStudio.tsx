@@ -16,6 +16,7 @@ import {
   compileRequiredNewbornDocuments,
   getDefaultNewbornCheckboxes,
   getNewbornDocumentStats,
+  orderForNewbornChoice,
   unionForNewbornChoice,
   updateNewbornChoice,
   type NewbornCompilationConfig,
@@ -39,7 +40,7 @@ function GuideBookIcon() {
   );
 }
 
-/** Miniature A4 sketch above the document (no text underneath). */
+/** Miniature A4 sketch with a short name, above the sheet. */
 function HeaderMiniDocSketch({
   doc,
   index,
@@ -59,11 +60,14 @@ function HeaderMiniDocSketch({
       type="button"
       onClick={onSelect}
       aria-pressed={isActive}
-      aria-label={`Отвори документ ${index + 1}: ${doc.codeBadge} — ${doc.shortTitle}`}
-      className={`relative flex h-[50px] w-[38px] shrink-0 cursor-pointer select-none flex-col overflow-hidden rounded-[6px] border bg-[#fffdf9] p-1 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      aria-label={`Отвори лист ${index + 1}: ${doc.codeBadge} — ${doc.shortTitle}`}
+      className="group flex w-16 cursor-pointer select-none flex-col items-center gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span
+        className={`relative flex h-[50px] w-[38px] shrink-0 flex-col overflow-hidden rounded-[6px] border bg-[#fffdf9] p-1 text-left transition-all duration-150 ${
         isActive
           ? "-translate-y-0.5 border-2 border-primary ring-2 ring-primary/25 shadow-sm"
-          : "border-[#cfc8ba] opacity-80 hover:border-primary/50 hover:opacity-100"
+          : "border-[#cfc8ba] opacity-80 group-hover:border-primary/50 group-hover:opacity-100"
       }`}
     >
       <div className="flex items-center justify-between gap-0.5">
@@ -85,6 +89,14 @@ function HeaderMiniDocSketch({
           <Check className="h-2 w-2 stroke-[3.5]" />
         </span>
       )}
+      </span>
+      <span
+        className={`text-center text-[10px] leading-tight ${
+          isActive ? "font-bold text-primary" : "font-medium text-muted-foreground group-hover:text-foreground"
+        }`}
+      >
+        {doc.thumbnailLabel}
+      </span>
     </button>
   );
 }
@@ -136,6 +148,14 @@ export function NewbornDocumentStudio({
       return { ...prev, ...Object.fromEntries(unionKeys.map((key) => [key, defaults[key] ?? false])) };
     });
   }, [config.union]);
+
+  useEffect(() => {
+    setCheckboxValues((prev) => ({
+      ...prev,
+      "csr-order-first": config.birthOrder === "first",
+      "csr-order-second": config.birthOrder === "second",
+    }));
+  }, [config.birthOrder]);
 
   const basePreviewValues = useMemo(() => buildNewbornPreviewValues(savedProfile), [savedProfile]);
   const activePreviewValues = useMemo<NewbornValues>(
@@ -209,6 +229,8 @@ export function NewbornDocumentStudio({
     setCheckboxValues((prev) => updateNewbornChoice(prev, key, next));
     const union = unionForNewbornChoice(key);
     if (union) setConfig((prev) => ({ ...prev, union }));
+    const birthOrder = orderForNewbornChoice(key);
+    if (birthOrder) setConfig((prev) => ({ ...prev, birthOrder }));
   }
 
   function fillActiveDocumentRecommendations() {
@@ -294,8 +316,8 @@ export function NewbornDocumentStudio({
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    aria-label="Водич за документите"
-                    title="Водич за документите"
+                    aria-label="Водич за листовите"
+                    title="Водич за листовите"
                     className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-foreground transition-transform hover:scale-105 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <GuideBookIcon />
@@ -304,14 +326,14 @@ export function NewbornDocumentStudio({
                 <PopoverContent align="end" className="w-80 space-y-2.5 rounded-xl p-4 text-xs">
                   <p className="font-serif text-sm font-bold">Како функционира студиото</p>
                   <p className="text-muted-foreground">
-                    <strong>Директен внес:</strong> Кликнете на кое било поле во документот и пишувајте директно.
+                    <strong>Директен внес:</strong> Кликнете на кое било поле во листот и пишувајте директно.
                   </p>
                   <p className="text-muted-foreground">
                     <strong>ВИ пополнување:</strong> Сивите полиња се предлози од вашиот профил (само за родителот).
                     Податоците за детето никогаш не се зачувуваат.
                   </p>
                   <p className="text-muted-foreground">
-                    <strong>Прашај CivicAI:</strong> Селектирајте текст во документот за објаснување со законски основ.
+                    <strong>Прашај CivicAI:</strong> Селектирајте текст во листот за објаснување со законски основ.
                   </p>
                   <div className="border-t border-border pt-2">
                     <button
@@ -319,7 +341,7 @@ export function NewbornDocumentStudio({
                       onClick={() => setStage("picker")}
                       className="cursor-pointer font-semibold text-primary underline"
                     >
-                      Промени ги одговорите (заедница, породилно, пасош) →
+                      Промени ги одговорите (дете по ред, заедница, породилно, пасош) →
                     </button>
                   </div>
                 </PopoverContent>
@@ -348,7 +370,7 @@ export function NewbornDocumentStudio({
                   <div className="h-1 w-full rounded bg-accent" />
                 </div>
               </div>
-              <h2 className="font-serif text-xl font-bold sm:text-2xl">Се компајлираат сите потребни документи…</h2>
+              <h2 className="font-serif text-xl font-bold sm:text-2xl">Се составуваат подготвителните листови…</h2>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 {compiledDocs.map((doc, idx) => {
                   const ready = idx < compileTickCount;
@@ -396,7 +418,7 @@ export function NewbornDocumentStudio({
               <div
                 ref={stripRef}
                 role="tablist"
-                aria-label="Потребни документи"
+                aria-label="Подготвителни листови"
                 className="flex flex-wrap items-center justify-center gap-2.5 overflow-visible px-3 py-1.5"
               >
                 {compiledDocs.map((doc, idx) => {
@@ -423,7 +445,7 @@ export function NewbornDocumentStudio({
                     type="button"
                     onClick={() => goToIndex(activeIndex - 1)}
                     disabled={activeIndex === 0}
-                    aria-label="Претходен документ"
+                    aria-label="Претходен лист"
                     className="sticky top-1/2 z-10 grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-all hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     <ChevronLeft className="h-5 w-5" />
@@ -477,10 +499,10 @@ export function NewbornDocumentStudio({
                             Во прозорецот за печатење изберете „Зачувај како PDF“.
                           </p>
                           <Button variant="ghost" className="w-full justify-start text-xs" onClick={() => exportPdf("all")}>
-                            Преземи ги сите документи (PDF)
+                            Преземи ги сите листови (PDF)
                           </Button>
                           <Button variant="ghost" className="w-full justify-start text-xs" onClick={() => exportPdf("current")}>
-                            Преземи го само овој документ (PDF)
+                            Преземи го само овој лист (PDF)
                           </Button>
                         </PopoverContent>
                       </Popover>
@@ -489,7 +511,7 @@ export function NewbornDocumentStudio({
 
                   <div className="sticky top-1/2 z-10 flex shrink-0 flex-col items-center gap-3">
                     <span
-                      aria-label={`Документ ${activeIndex + 1} од ${compiledDocs.length}`}
+                      aria-label={`Лист ${activeIndex + 1} од ${compiledDocs.length}`}
                       className="rounded-full border border-border bg-card px-2.5 py-1 font-mono text-xs font-bold text-foreground shadow-2xs"
                     >
                       {activeIndex + 1}/{compiledDocs.length}
@@ -498,7 +520,7 @@ export function NewbornDocumentStudio({
                       type="button"
                       onClick={() => goToIndex(activeIndex + 1)}
                       disabled={activeIndex === compiledDocs.length - 1}
-                      aria-label="Следен документ"
+                      aria-label="Следен лист"
                       className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-all hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
                     >
                       <ChevronRight className="h-5 w-5" />

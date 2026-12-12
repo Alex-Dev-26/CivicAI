@@ -9,7 +9,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import type { NewbornCompilationConfig, NewbornDocumentId, NewbornDocumentSpec } from "@/lib/newborn-documents";
+import {
+  hasNewbornAid,
+  type NewbornCompilationConfig,
+  type NewbornDocumentId,
+  type NewbornDocumentSpec,
+} from "@/lib/newborn-documents";
 import {
   RELATIVE_DEADLINES,
   buildNewbornCalendarIcs,
@@ -67,7 +72,7 @@ export function NewbornPlanPanel({
 }) {
   const birth = parseBirthDate(birthDateValue);
   const today = startOfTodayUtc();
-  const deadlines = birth ? withStatus(buildNewbornDeadlines(birth), today) : [];
+  const deadlines = birth ? withStatus(buildNewbornDeadlines(birth, hasNewbornAid(config)), today) : [];
   const visits = useMemo(() => buildNewbornVisits(config), [config]);
   const compiledIds = new Set<NewbornDocumentId>(compiledDocs.map((d) => d.id));
   const relative = compiledDocs.flatMap((doc) => {
@@ -152,7 +157,7 @@ export function NewbornPlanPanel({
             type="button"
             className="mt-3 rounded-xl"
             disabled={!birth}
-            onClick={() => birth && downloadIcs(buildNewbornCalendarIcs(birth))}
+            onClick={() => birth && downloadIcs(buildNewbornCalendarIcs(birth, new Date(), hasNewbornAid(config)))}
           >
             <CalendarPlus className="h-4 w-4" /> Додај ги роковите во календар (.ics)
           </Button>

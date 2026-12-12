@@ -47,6 +47,8 @@ type Message =
     }
   | { role: "error"; text: string };
 
+const CHAT_TIMEOUT_MS = 40_000;
+
 export function Chat({
   preset,
   onBusyChange,
@@ -171,7 +173,17 @@ export function Chat({
     if (inputRef.current) inputRef.current.style.height = "auto";
     setLoading(true);
     try {
-      const answer = await ask({ data: { question, history } });
+      // Safety net for a stalled connection: never leave the spinner running.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const answer = await Promise.race([
+        ask({ data: { question, history } }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("Одговорот трае предолго. Обидете се повторно.")),
+            CHAT_TIMEOUT_MS,
+          );
+        }),
+      ]).finally(() => clearTimeout(timer));
       setProfileUpdates(answer.profile_updates ?? []);
       setMessages((prev) => [...prev, { role: "assistant", answer }]);
     } catch (err) {

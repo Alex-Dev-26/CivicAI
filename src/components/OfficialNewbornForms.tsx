@@ -480,7 +480,10 @@ export function OfficialNewbornFormPaper({
         </div>
       </header>
 
-      <h3 className="my-3.5 text-center text-xs font-extrabold uppercase leading-snug tracking-wide text-[#18181b] sm:text-[13.5px]">
+      <p className="mt-3 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#78716c]">
+        Подготвителен лист
+      </p>
+      <h3 className="mb-3.5 mt-1 text-center text-xs font-extrabold uppercase leading-snug tracking-wide text-[#18181b] sm:text-[13.5px]">
         {doc.officialTitle}
       </h3>
 
@@ -520,7 +523,7 @@ export function OfficialNewbornFormPaper({
         </div>
       </footer>
       <p className="mt-3 text-[10px] leading-relaxed text-[#78716c]">
-        CivicAI · Подготвителен документ, не е официјален образец. Проверете ги пропишаните обрасци, таксите и условите
+        CivicAI · Подготвителен лист, не е официјален образец. Проверете ги пропишаните обрасци, таксите и условите
         кај институцијата пред поднесување.
       </p>
     </article>

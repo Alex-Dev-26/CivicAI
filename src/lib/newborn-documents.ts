@@ -77,17 +77,39 @@ export const NEWBORN_CHILD_FIELDS: NewbornChildFieldKey[] = [
 
 export type NewbornUnionType = "marital" | "extramarital";
 
+/** "third" means third or later. */
+export type NewbornBirthOrder = "first" | "second" | "third";
+
 export type NewbornCompilationConfig = {
+  birthOrder: NewbornBirthOrder;
   union: NewbornUnionType;
   employedParent: boolean;
   needsPassport: boolean;
 };
 
 export const DEFAULT_NEWBORN_CONFIG: NewbornCompilationConfig = {
+  birthOrder: "first",
   union: "marital",
   employedParent: false,
   needsPassport: false,
 };
+
+export const NEWBORN_BIRTH_ORDER_OPTIONS: { id: NewbornBirthOrder; label: string }[] = [
+  { id: "first", label: "Прво" },
+  { id: "second", label: "Второ" },
+  { id: "third", label: "Трето или повеќе" },
+];
+
+/** The one-off aid is only for the first and second live-born child (see life-events.ts). */
+export function hasNewbornAid(config: NewbornCompilationConfig) {
+  return config.birthOrder !== "third";
+}
+
+export function orderForNewbornChoice(key: string): NewbornBirthOrder | undefined {
+  if (key === "csr-order-first") return "first";
+  if (key === "csr-order-second") return "second";
+  return undefined;
+}
 
 export const NEWBORN_UNION_OPTIONS: { id: NewbornUnionType; label: string; tagline: string }[] = [
   {
@@ -105,6 +127,7 @@ export const NEWBORN_UNION_OPTIONS: { id: NewbornUnionType; label: string; tagli
 export type NewbornDocumentSpec = {
   id: NewbornDocumentId;
   codeBadge: string;
+  thumbnailLabel: string;
   shortTitle: string;
   officialTitle: string;
   institution: string;
@@ -123,6 +146,7 @@ export const NEWBORN_DOCUMENT_CATALOG: Record<NewbornDocumentId, NewbornDocument
   "uvmk-upis": {
     id: "uvmk-upis",
     codeBadge: "УВМК · Упис",
+    thumbnailLabel: "Упис",
     shortTitle: "Упис во матична книга на родени",
     officialTitle: "ПРИЈАВА ЗА УПИС ВО МАТИЧНА КНИГА НА РОДЕНИ И БАРАЊЕ ЗА ИЗВОД",
     institution: "УВМК — Управа за водење на матичните книги",
@@ -138,6 +162,7 @@ export const NEWBORN_DOCUMENT_CATALOG: Record<NewbornDocumentId, NewbornDocument
   "fzo-zo1": {
     id: "fzo-zo1",
     codeBadge: "ФЗО · ЗО-1",
+    thumbnailLabel: "ЗО-1",
     shortTitle: "Здравствено осигурување на дете",
     officialTitle: "ПРИЈАВА ЗА ЗДРАВСТВЕНО ОСИГУРУВАЊЕ НА ДЕТЕ КАКО ЧЛЕН НА СЕМЕЈСТВО",
     institution: "ФЗО — Фонд за здравствено осигурување",
@@ -152,6 +177,7 @@ export const NEWBORN_DOCUMENT_CATALOG: Record<NewbornDocumentId, NewbornDocument
   "fzo-pediatar": {
     id: "fzo-pediatar",
     codeBadge: "ФЗО · Педијатар",
+    thumbnailLabel: "Педијатар",
     shortTitle: "Избор на матичен педијатар",
     officialTitle: "ИЗЈАВА ЗА ИЗБОР НА МАТИЧЕН ЛЕКАР — ПЕДИЈАТАР ЗА ДЕТЕ",
     institution: "ФЗО — Фонд за здравствено осигурување (избор на лекар)",
@@ -168,6 +194,7 @@ export const NEWBORN_DOCUMENT_CATALOG: Record<NewbornDocumentId, NewbornDocument
   "csr-pomosh": {
     id: "csr-pomosh",
     codeBadge: "ЦСР · Помош",
+    thumbnailLabel: "Помош",
     shortTitle: "Еднократна помош за новороденче",
     officialTitle: "БАРАЊЕ ЗА ЕДНОКРАТНА ПАРИЧНА ПОМОШ ЗА НОВОРОДЕНЧЕ",
     institution: "МТСП / надлежен Центар за социјална работа",
@@ -182,6 +209,7 @@ export const NEWBORN_DOCUMENT_CATALOG: Record<NewbornDocumentId, NewbornDocument
   "fzo-porodilno": {
     id: "fzo-porodilno",
     codeBadge: "ФЗО · Н2",
+    thumbnailLabel: "Н2",
     shortTitle: "Надоместок за мајчинство",
     officialTitle: "БАРАЊЕ ЗА НАДОМЕСТОК НА ПЛАТА ПОРАДИ БРЕМЕНОСТ, РАЃАЊЕ И МАЈЧИНСТВО",
     institution: "ФЗО — Фонд за здравствено осигурување (надоместок на плата)",
@@ -197,6 +225,7 @@ export const NEWBORN_DOCUMENT_CATALOG: Record<NewbornDocumentId, NewbornDocument
   "mvr-pasosh": {
     id: "mvr-pasosh",
     codeBadge: "МВР · Пасош",
+    thumbnailLabel: "Пасош",
     shortTitle: "Пасош за дете до 4 години",
     officialTitle: "БАРАЊЕ ЗА ИЗДАВАЊЕ ПАТНА ИСПРАВА ЗА ДЕТЕ ДО 4 ГОДИНИ",
     institution: "МВР — Министерство за внатрешни работи",
@@ -210,10 +239,11 @@ export const NEWBORN_DOCUMENT_CATALOG: Record<NewbornDocumentId, NewbornDocument
   },
 };
 
-/** Always included: УВМК, ФЗО ЗО-1, педијатар, ЦСР. Conditional: ФЗО Н2 and МВР пасош. */
+/** Always: УВМК, ФЗО ЗО-1, педијатар. Conditional: ЦСР (1st/2nd child), ФЗО Н2 and МВР пасош. */
 export function compileRequiredNewbornDocuments(config: NewbornCompilationConfig): NewbornDocumentSpec[] {
   const c = NEWBORN_DOCUMENT_CATALOG;
-  const docs: NewbornDocumentSpec[] = [c["uvmk-upis"], c["fzo-zo1"], c["fzo-pediatar"], c["csr-pomosh"]];
+  const docs: NewbornDocumentSpec[] = [c["uvmk-upis"], c["fzo-zo1"], c["fzo-pediatar"]];
+  if (hasNewbornAid(config)) docs.push(c["csr-pomosh"]);
   if (config.employedParent) docs.push(c["fzo-porodilno"]);
   if (config.needsPassport) docs.push(c["mvr-pasosh"]);
   return docs;
@@ -300,8 +330,8 @@ export function getDefaultNewbornCheckboxes(config: NewbornCompilationConfig): R
     "ped-parent-father": false,
     "ped-att-portal": true,
     "ped-att-booklet": true,
-    "csr-order-first": true,
-    "csr-order-second": false,
+    "csr-order-first": config.birthOrder === "first",
+    "csr-order-second": config.birthOrder === "second",
     "csr-att-id": true,
     "csr-att-booklet": true,
     "n2-att-isr": true,
