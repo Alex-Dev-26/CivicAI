@@ -91,31 +91,89 @@ describe("Local batch forms", () => {
     expect(dooWithVat.forms.some((f) => f.stepId === "company-vat")).toBe(true);
   });
 
-  it("compiles up to 5 official Macedonian HTML+CSS forms, auto-adds AHV for bakery, and escapes HTML", () => {
-    const bakeryDocs = compileRequiredBusinessDocuments({
+  it("compiles the exact 6 required business packet combinations without any RDO form, and escapes HTML", () => {
+    // 1. ДООЕЛ + Храна + Не = 5
+    const dooelFoodNoVat = compileRequiredBusinessDocuments({
+      entityType: "dooel",
+      sector: "bakery-food",
+      includeVat: false,
+    });
+    expect(dooelFoodNoVat).toHaveLength(5);
+    expect(dooelFoodNoVat.map((d) => d.id)).toEqual([
+      "obrazec-po",
+      "izjava-osnovanje",
+      "izjava-osnovac-29-32",
+      "izjava-upravitel-32-183",
+      "ahv-hrana",
+    ]);
+
+    // 2. ДООЕЛ + Храна + Да = 6
+    const dooelFoodVat = compileRequiredBusinessDocuments({
       entityType: "dooel",
       sector: "bakery-food",
       includeVat: true,
     });
-    expect(bakeryDocs.map((d) => d.id)).toEqual([
+    expect(dooelFoodVat).toHaveLength(6);
+    expect(dooelFoodVat.map((d) => d.id)).toEqual([
       "obrazec-po",
-      "osnovacki-akt",
-      "ujp-rdo",
+      "izjava-osnovanje",
+      "izjava-osnovac-29-32",
+      "izjava-upravitel-32-183",
       "ddv-01",
       "ahv-hrana",
     ]);
 
-    const itDocs = compileRequiredBusinessDocuments({
+    // 3. ДООЕЛ + ИТ + Не = 4
+    const dooelItNoVat = compileRequiredBusinessDocuments({
       entityType: "dooel",
       sector: "it-services",
+      includeVat: false,
+    });
+    expect(dooelItNoVat).toHaveLength(4);
+    expect(dooelItNoVat.map((d) => d.id)).toEqual([
+      "obrazec-po",
+      "izjava-osnovanje",
+      "izjava-osnovac-29-32",
+      "izjava-upravitel-32-183",
+    ]);
+
+    // 4. ДОО + Трговија + Да = 5
+    const dooTradeVat = compileRequiredBusinessDocuments({
+      entityType: "doo",
+      sector: "retail-trade",
       includeVat: true,
     });
-    expect(itDocs.map((d) => d.id)).toEqual([
+    expect(dooTradeVat).toHaveLength(5);
+    expect(dooTradeVat.map((d) => d.id)).toEqual([
       "obrazec-po",
-      "osnovacki-akt",
-      "ujp-rdo",
+      "dogovor-osnovanje",
+      "izjava-osnovac-29-32",
+      "izjava-upravitel-32-183",
       "ddv-01",
     ]);
+
+    // 5. ПДОО + ИТ + Не = 4
+    const pdooItNoVat = compileRequiredBusinessDocuments({
+      entityType: "pdoo",
+      sector: "it-services",
+      includeVat: false,
+    });
+    expect(pdooItNoVat).toHaveLength(4);
+    expect(pdooItNoVat.map((d) => d.id)).toEqual([
+      "obrazec-po",
+      "izjava-osnovanje",
+      "izjava-osnovac-29-32",
+      "izjava-upravitel-32-183",
+    ]);
+
+    // 6. ТП + ИТ + Не = 2
+    const tpItNoVat = compileRequiredBusinessDocuments({
+      entityType: "tp",
+      sector: "it-services",
+      includeVat: false,
+    });
+    expect(tpItNoVat).toHaveLength(2);
+    expect(tpItNoVat.map((d) => d.id)).toEqual(["obrazec-po", "izjava-tp-29"]);
 
     const preview = buildSectorPreviewProfile("bakery-food", {
       fullName: "Марко Петровски",
@@ -127,19 +185,19 @@ describe("Local batch forms", () => {
       email: "marko@primer.mk",
       companyName: "ЗЛАТНО КЛАСЈЕ",
     });
-    const statsBefore = getDocumentCompletionStats(bakeryDocs[0]!, {}, preview);
+    const statsBefore = getDocumentCompletionStats(dooelFoodVat[0]!, {}, preview);
     expect(statsBefore.filledCount).toBe(0);
     expect(statsBefore.ghostPreviewCount).toBeGreaterThan(10);
 
-    const allFive = compileRequiredBusinessDocuments({
+    const dooFoodVat = compileRequiredBusinessDocuments({
       entityType: "doo",
       sector: "bakery-food",
       includeVat: true,
     });
-    expect(allFive).toHaveLength(5);
+    expect(dooFoodVat).toHaveLength(6);
 
     const html = buildOfficialDocumentsHtml(
-      allFive,
+      dooFoodVat,
       {
         ...preview,
         companyName: '<script>alert("xss")</script>',
@@ -148,11 +206,17 @@ describe("Local batch forms", () => {
       { entityType: "doo", sector: "bakery-food", includeVat: true },
       new Date("2026-12-12T10:00:00Z"),
     );
-    expect(html.match(/<article class="sheet/g)).toHaveLength(5);
+    // For ДОО: Образец ПО (1) + Договор (1) + Изјава основач x2 (2) + Изјава управител x2 (2) + ДДВ-01 (1) + АХВ (1) = 8 A4 sheets
+    expect(html.match(/<article class="sheet/g)).toHaveLength(8);
     expect(html).toContain("Образец ПО");
-    expect(html).toContain("УЈП-РДО");
+    expect(html).toContain("ДОГОВОР ЗА ОСНОВАЊЕ");
     expect(html).toContain("ДДВ-01");
     expect(html).toContain("ОБ 8.5-4.2-46в03");
+    expect(html).toContain("Изјава од управител и документ за идентификација");
+    expect(html).toContain(
+      "Изјавувам дека објектот од точка 7 на ова барање ги исполнува условите за вршење на активноста/дејноста наведена во точка 6 на ова барање, утврдени со прописите од областа на безбедност на храна.",
+    );
+    expect(html).toContain("@page{size:A4;margin:0}");
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;SCRIPT&gt;ALERT(&quot;XSS&quot;)&lt;/SCRIPT&gt;");

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCitizenProfile } from "@/lib/citizen-profile";
@@ -36,7 +37,20 @@ export function ProfileSectionsEditor() {
           <span className="text-muted-foreground">{item.label}</span>
           {editing === item.id ? <div className="mt-1 flex gap-2"><Input aria-label={`Нова вредност: ${item.label}`} value={value} onChange={(e) => setValue(e.target.value)} /><Button size="sm" disabled={!value.trim() || vaultLocked} onClick={() => void save(section.title, item)}>Зачувај</Button><Button variant="ghost" size="sm" onClick={() => setEditing(null)}>Откажи</Button></div> :
             <div className="flex items-center justify-between gap-2"><span className="min-w-0 break-words font-medium">{sensitive && !revealed.has(item.id) ? "•••••••••••••" : item.value}</span><div className="flex shrink-0 gap-1">
-              {sensitive && <Button variant="ghost" size="sm" aria-label={`Прикажи или скриј ${item.label}`} onClick={() => setRevealed((prev) => { const next = new Set(prev); next.has(item.id) ? next.delete(item.id) : next.add(item.id); return next; })}>Око</Button>}
+              {sensitive && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                  aria-label={`Прикажи или скриј ${item.label}`}
+                  aria-pressed={revealed.has(item.id)}
+                  title={revealed.has(item.id) ? "Скриј" : "Прикажи"}
+                  onClick={() => setRevealed((prev) => { const next = new Set(prev); next.has(item.id) ? next.delete(item.id) : next.add(item.id); return next; })}
+                >
+                  {revealed.has(item.id) ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+                </Button>
+              )}
               <Button variant="ghost" size="sm" disabled={vaultLocked} aria-label={`Измени ${item.label}`} onClick={() => { setEditing(item.id); setValue(item.value); }}>Измени</Button>
               <Button variant="ghost" size="sm" disabled={vaultLocked} aria-label={`Избриши ${item.label}`} onClick={() => void deleteProfileItem(section.id, item.id).catch((e: unknown) => setError(e instanceof Error ? e.message : "Не успеа бришењето."))}>×</Button>
             </div></div>}

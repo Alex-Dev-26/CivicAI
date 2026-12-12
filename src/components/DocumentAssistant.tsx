@@ -182,7 +182,6 @@ export function DocumentAssistant({
           >
             <PanelRightOpen className="h-4 w-4" />
             <Sparkles className="h-4 w-4 text-primary" />
-            <span className="text-[10px] font-bold [writing-mode:vertical-rl]">AI Bar</span>
           </button>
         </aside>
       </>

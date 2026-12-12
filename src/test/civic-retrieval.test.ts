@@ -254,7 +254,7 @@ describe("Conditional Audit-Only RVF", () => {
     expect(response.choices[0]?.message.content).toBe('{"summary":"OK"}');
     expect(usedModel).toBe(fresh.FALLBACK_MODEL);
     expect(mocks.chat).toHaveBeenCalledTimes(2);
-    const expectedThinking = (model: string | undefined) => (process.env["LLM_BASE_URL"] ?? "").includes("googleapis.com")
+    const expectedThinking = (model: string | undefined) => (process.env["LLM_BASE_URL"] ?? "https://generativelanguage.googleapis.com/v1beta/openai/").includes("googleapis.com")
       ? { google: { thinking_config: { thinking_level: model?.includes("flash-lite") ? "minimal" : "low" } } }
       : { chat_template_kwargs: { enable_thinking: false } };
     expect(mocks.chat).toHaveBeenNthCalledWith(1, expect.objectContaining({ model: fresh.RESEARCH_MODEL, extra_body: expectedThinking(fresh.RESEARCH_MODEL) }));

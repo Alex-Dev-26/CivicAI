@@ -26,6 +26,7 @@ export type CitizenProfileData = {
   lastName: string;
   fullName: string;
   embg: string;
+  idCardNumber: string;
   citizenship: string;
   occupation: string;
   street: string;
@@ -41,6 +42,7 @@ export type CitizenProfileData = {
   email: string;
   website: string;
   companyName: string;
+  companyNameLatin: string;
   shortName: string;
   companyStreet: string;
   companyHouseNumber: string;
@@ -51,13 +53,42 @@ export type CitizenProfileData = {
   activity: string;
   foundingCapital: string;
   capitalCurrency: string;
+  capitalAmount: string;
   bankName: string;
   bankAccount: string;
   accountantName: string;
   accountantEmbg: string;
   coFounders: string;
+  coFounderName: string;
+  coFounderStreet: string;
+  coFounderHouseNumber: string;
+  coFounderAddress: string;
+  coFounderCitizenship: string;
+  coFounderIdCard: string;
+  coFounderOccupation: string;
   coFounderEmbg: string;
   coFounderShare: string;
+  member1Percent: string;
+  member2Percent: string;
+  member1Contribution: string;
+  member2Contribution: string;
+  managerName: string;
+  managerCitizenship: string;
+  managerEmbg: string;
+  managerIdCard: string;
+  managerStreet: string;
+  managerHouseNumber: string;
+  managerAddress: string;
+  managerOccupation: string;
+  manager2Name: string;
+  manager2Citizenship: string;
+  manager2Embg: string;
+  manager2IdCard: string;
+  manager2Street: string;
+  manager2HouseNumber: string;
+  manager2Address: string;
+  manager2Occupation: string;
+  docDate: string;
   estimatedTurnover: string;
   startDate: string;
   facilityType: string;
@@ -123,11 +154,18 @@ export const SECTOR_PROFILE_DEFAULTS: Record<
   },
 };
 
+export const DEMO_INITIAL_PROFILE: Partial<CitizenProfileData> = {
+  firstName: "Александар",
+  lastName: "Гапковски",
+  fullName: "Александар Гапковски",
+};
+
 export const DEMO_CITIZEN_PROFILE: Partial<CitizenProfileData> = {
   firstName: "Александар",
   lastName: "Гапковски",
   fullName: "Александар Гапковски",
   embg: "1408995450027",
+  idCardNumber: "А0482915",
   citizenship: "Република Северна Македонија",
   occupation: "Дипломиран економист",
   street: "Бул. Партизански одреди",
@@ -143,6 +181,7 @@ export const DEMO_CITIZEN_PROFILE: Partial<CitizenProfileData> = {
   email: "aleksandar.gapkovski@primer.mk",
   website: "www.zlatnoklasje.mk",
   companyName: "ЗЛАТНО КЛАСЈЕ",
+  companyNameLatin: "ZLATNO KLASJE",
   shortName: "ЗЛАТНО КЛАСЈЕ",
   companyStreet: "Ул. Орце Николов",
   companyHouseNumber: "118",
@@ -152,14 +191,26 @@ export const DEMO_CITIZEN_PROFILE: Partial<CitizenProfileData> = {
   nkdCode: "10.71",
   activity: "Производство на леб; производство на свежи печива и слатки",
   foundingCapital: "5.000",
-  capitalCurrency: "EUR",
+  capitalCurrency: "евра",
+  capitalAmount: "5.000 евра",
   bankName: "Комерцијална банка АД Скопје",
   bankAccount: "300000001234567",
   accountantName: "Елена Стојановска (Актива ДООЕЛ)",
   accountantEmbg: "2408987455012",
-  coFounders: "Ана Николовска (50% удел — 2.500 EUR)",
+  coFounders: "Ана Николовска (50% удел — 2.500 евра)",
+  coFounderName: "Ана Николовска",
+  coFounderStreet: "Ул. Македонија",
+  coFounderHouseNumber: "14",
+  coFounderAddress: "Ул. Македонија бр. 14",
+  coFounderCitizenship: "Република Северна Македонија",
+  coFounderIdCard: "А0739182",
+  coFounderOccupation: "Дипломиран инженер",
   coFounderEmbg: "1903995455024",
-  coFounderShare: "2.500 EUR (50%)",
+  coFounderShare: "2.500 евра (50%)",
+  member1Percent: "50",
+  member2Percent: "50",
+  member1Contribution: "2.500 евра",
+  member2Contribution: "2.500 евра",
   estimatedTurnover: "3.200.000",
   startDate: "15.12.2026",
   facilityType: "Занаетчиска пекара — производствен и продажен објект",

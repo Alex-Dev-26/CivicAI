@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mergeProfileUpdates, safeProfileUpdates, visibleProfileSections } from "@/lib/profile-sections";
-import { CitizenProfileProvider, useCitizenProfile } from "@/lib/citizen-profile";
+import { CitizenProfileProvider, DEMO_INITIAL_PROFILE, useCitizenProfile } from "@/lib/citizen-profile";
+import { ProfileMenu } from "@/components/ProfileMenu";
 import { ProfileSavePrompt } from "@/components/ProfileSavePrompt";
 import { decryptProfilePayload, decryptProfileWithLegacyRecovery, encryptProfilePayload } from "@/lib/profile-vault";
 
@@ -37,5 +38,17 @@ describe("Reviewed dynamic profiles", () => {
     const rewritten = await encryptProfilePayload(recovered, "new-pin");
     await expect(decryptProfilePayload(rewritten, "owner-id")).rejects.toThrow();
     expect(await decryptProfilePayload(rewritten, "new-pin")).toEqual({ fullName: "Тест" });
+  });
+  it("shows only name/surname initially in ProfileMenu, loads government register data on click, and uses eye icon instead of Око", async () => {
+    render(<CitizenProfileProvider initialProfile={DEMO_INITIAL_PROFILE}><ProfileMenu /></CitizenProfileProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Кориснички профил" }));
+    expect(screen.getByText("Александар")).toBeVisible();
+    expect(screen.getByText("Гапковски")).toBeVisible();
+    expect(screen.queryByText("ЕМБГ")).toBeNull();
+    expect(screen.getByRole("button", { name: "Информации за државните податоци" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Преземи државни податоци/ }));
+    await waitFor(() => expect(screen.getByText("ЕМБГ")).toBeVisible());
+    expect(screen.queryByText("Око")).toBeNull();
+    expect(screen.getByRole("button", { name: "Прикажи или скриј ЕМБГ" })).toBeVisible();
   });
 });

@@ -1,6 +1,5 @@
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, HelpCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, HelpCircle, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Tooltip,
   TooltipContent,
@@ -13,7 +12,6 @@ import {
   type BusinessCompilationConfig,
 } from "@/lib/business-documents";
 import { ProfileMenu } from "@/components/ProfileMenu";
-import { Landmark } from "lucide-react";
 
 export function BusinessStartPicker({
   config,
@@ -29,7 +27,6 @@ export function BusinessStartPicker({
   return (
     <TooltipProvider delayDuration={100}>
       <div className="min-h-screen bg-background">
-        {/* Clean Sketch Header */}
         <header className="border-b border-border bg-card/60">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3.5">
             <button
@@ -44,7 +41,7 @@ export function BusinessStartPicker({
           </div>
         </header>
 
-        <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+        <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
           <Button variant="ghost" onClick={onBack} className="-ml-3 mb-4 rounded-xl">
             <ArrowLeft className="h-4 w-4" /> Назад кон разговорот
           </Button>
@@ -57,8 +54,8 @@ export function BusinessStartPicker({
                 </span>
                 <div>
                   <h1 className="font-serif text-2xl font-bold">Започнување нов бизнис</h1>
-                  <p className="text-xs text-muted-foreground">
-                    Изберете ги основните параметри за да ги подготвиме точните официјални обрасци.
+                  <p className="whitespace-normal break-words text-xs text-muted-foreground">
+                    Изберете правна форма, дејност и регистрација за ДДВ за да го подготвиме целиот пакет документи.
                   </p>
                 </div>
               </div>
@@ -78,66 +75,115 @@ export function BusinessStartPicker({
                   align="end"
                   className="max-w-xs rounded-xl border border-border bg-popover p-3 text-xs leading-relaxed text-popover-foreground shadow-lg"
                 >
-                  <p className="font-semibold">Правни форми:</p>
+                  <p className="font-semibold">Правни форми (ЗТД):</p>
                   <ul className="mt-1.5 space-y-1">
                     <li>
-                      <strong>ДООЕЛ:</strong> 1 основач, ограничена одговорност.
+                      <strong>ТП:</strong> 1 физичко лице, лична одговорност.
                     </li>
                     <li>
-                      <strong>ТП:</strong> Самостоен занаетчија/услуга, без основна главнина.
+                      <strong>ДООЕЛ:</strong> 1 сопственик, ограничена одговорност.
                     </li>
                     <li>
-                      <strong>ДОО:</strong> 2+ партнери со Договор за основање.
+                      <strong>ДОО:</strong> 2 или повеќе содружници со Договор за основање.
+                    </li>
+                    <li>
+                      <strong>ПДОО:</strong> 1 до 3 физички лица, главнина од 1 евро.
                     </li>
                   </ul>
                 </TooltipContent>
               </Tooltip>
             </div>
 
-            {/* 1. Legal Entity Form */}
+            {/* Q1: Правна форма — Selectable Comparison Table */}
             <div className="mt-6">
               <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 1. Правна форма
               </label>
-              <div
-                role="radiogroup"
-                aria-label="Правна форма на бизнис"
-                className="grid gap-2.5 sm:grid-cols-3"
-              >
-                {BUSINESS_TYPE_OPTIONS.map((opt) => {
-                  const selected = config.entityType === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() =>
-                        onChange({ ...config, entityType: opt.id as BusinessEntityType })
-                      }
-                      className={`cursor-pointer rounded-xl border p-3.5 text-left transition-all ${
-                        selected
-                          ? "border-primary bg-interaction ring-1 ring-primary/25"
-                          : "border-border bg-background hover:border-primary/35"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-serif text-base font-bold">{opt.shortLabel}</span>
-                        {selected && <Check className="h-4 w-4 text-primary" />}
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
-                        {opt.tagline}
-                      </p>
-                    </button>
-                  );
-                })}
+              <div className="overflow-x-auto rounded-xl border border-border bg-background">
+                <table className="w-full border-collapse text-left text-xs" aria-label="Правна форма">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/45 text-[11px] font-bold text-muted-foreground">
+                      <th scope="col" className="px-3.5 py-2.5">
+                        Правна форма
+                      </th>
+                      <th scope="col" className="px-3 py-2.5">
+                        Сопственици
+                      </th>
+                      <th scope="col" className="px-3 py-2.5">
+                        Одговорност
+                      </th>
+                      <th scope="col" className="px-3.5 py-2.5">
+                        Најчесто соодветна за
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {BUSINESS_TYPE_OPTIONS.map((opt) => {
+                      const selected = config.entityType === opt.id;
+                      const selectRow = () =>
+                        onChange({ ...config, entityType: opt.id as BusinessEntityType });
+                      return (
+                        <tr
+                          key={opt.id}
+                          onClick={selectRow}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              selectRow();
+                            }
+                          }}
+                          tabIndex={0}
+                          aria-selected={selected}
+                          className={`cursor-pointer border-b border-border last:border-b-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                            selected ? "bg-interaction" : "hover:bg-muted/30"
+                          }`}
+                        >
+                          <td className="px-3.5 py-3 align-top">
+                            <div className="flex items-center gap-2.5">
+                              <input
+                                type="radio"
+                                name="business-entity-type"
+                                aria-label={opt.shortLabel}
+                                checked={selected}
+                                onChange={selectRow}
+                                className="sr-only"
+                              />
+                              <span
+                                aria-hidden="true"
+                                className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border transition-colors ${
+                                  selected
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-muted-foreground/50 bg-background"
+                                }`}
+                              >
+                                {selected && <Check className="h-2.5 w-2.5 stroke-[3.5]" />}
+                              </span>
+                              <span className="font-serif text-sm font-bold text-foreground">
+                                {opt.shortLabel}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="whitespace-normal break-words px-3 py-3 align-top text-foreground">
+                            {opt.owners}
+                          </td>
+                          <td className="whitespace-normal break-words px-3 py-3 align-top text-foreground">
+                            {opt.liability}
+                          </td>
+                          <td className="whitespace-normal break-words px-3.5 py-3 align-top leading-relaxed text-muted-foreground">
+                            {opt.bestFor}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             </div>
 
-            {/* 2. Business Activity / Sector */}
+            {/* Q2: Дејност */}
             <div className="mt-6">
               <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                2. Дејност на бизнисот
+                2. Дејност
               </label>
               <div className="grid gap-2.5 sm:grid-cols-3">
                 {SECTOR_PRESETS.map((preset) => {
@@ -146,16 +192,19 @@ export function BusinessStartPicker({
                     <button
                       key={preset.id}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => onChange({ ...config, sector: preset.id })}
-                      className={`cursor-pointer rounded-xl border p-3 text-left transition-all ${
+                      className={`cursor-pointer rounded-xl border p-3.5 text-left transition-all ${
                         selected
                           ? "border-primary bg-interaction ring-1 ring-primary/25"
                           : "border-border bg-background hover:border-primary/35"
                       }`}
                     >
-                      <span className="block text-xs font-bold">{preset.label}</span>
-                      <span className="mt-0.5 block text-[10.5px] text-muted-foreground">
-                        {preset.badge}
+                      <span className="block whitespace-normal break-words text-xs font-bold text-foreground">
+                        {preset.label}
+                      </span>
+                      <span className="mt-1 block whitespace-normal break-words text-[11px] leading-relaxed text-muted-foreground">
+                        {preset.description}
                       </span>
                     </button>
                   );
@@ -163,35 +212,45 @@ export function BusinessStartPicker({
               </div>
             </div>
 
-            {/* 3. Opt-In VAT (ДДВ-01) — only included if citizen agrees */}
+            {/* Q3: Регистрација за ДДВ */}
             <div className="mt-6">
               <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                3. Регистрација за ДДВ (Образец ДДВ-01)
+                3. Регистрација за ДДВ
               </label>
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <button
                   type="button"
                   aria-pressed={!config.includeVat}
                   onClick={() => onChange({ ...config, includeVat: false })}
-                  className={`cursor-pointer rounded-xl border p-3 text-left text-xs transition-all ${
+                  className={`cursor-pointer rounded-xl border p-3.5 text-left text-xs transition-all ${
                     !config.includeVat
-                      ? "border-primary bg-interaction font-semibold ring-1 ring-primary/25"
-                      : "border-border bg-background text-muted-foreground"
+                      ? "border-primary bg-interaction ring-1 ring-primary/25"
+                      : "border-border bg-background hover:border-primary/35"
                   }`}
                 >
-                  Не — само основна регистрација
+                  <span className="block whitespace-normal break-words font-bold text-foreground">
+                    Не
+                  </span>
+                  <span className="mt-1 block whitespace-normal break-words text-[11px] leading-relaxed text-muted-foreground">
+                    задолжителна кога прометот ќе надмине 2.000.000 денари
+                  </span>
                 </button>
                 <button
                   type="button"
                   aria-pressed={config.includeVat}
                   onClick={() => onChange({ ...config, includeVat: true })}
-                  className={`cursor-pointer rounded-xl border p-3 text-left text-xs transition-all ${
+                  className={`cursor-pointer rounded-xl border p-3.5 text-left text-xs transition-all ${
                     config.includeVat
-                      ? "border-primary bg-interaction font-semibold ring-1 ring-primary/25"
-                      : "border-border bg-background text-muted-foreground"
+                      ? "border-primary bg-interaction ring-1 ring-primary/25"
+                      : "border-border bg-background hover:border-primary/35"
                   }`}
                 >
-                  Да — вклучи пријава за ДДВ (ДДВ-01)
+                  <span className="block whitespace-normal break-words font-bold text-foreground">
+                    Да
+                  </span>
+                  <span className="mt-1 block whitespace-normal break-words text-[11px] leading-relaxed text-muted-foreground">
+                    доброволна регистрација
+                  </span>
                 </button>
               </div>
             </div>

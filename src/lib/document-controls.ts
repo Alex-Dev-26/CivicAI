@@ -2,8 +2,17 @@ import type { BusinessEntityType } from "@/lib/business-wizard";
 
 const EXCLUSIVE_GROUPS = [
   ["po-auth-founder", "po-auth-agent"],
-  ["po-type-tp", "po-type-dooel", "po-type-doo", "po-type-ad", "po-type-jtd", "po-type-kd", "po-type-branch", "po-type-other"],
-  ["rdo-first-reg", "rdo-change"],
+  [
+    "po-type-tp",
+    "po-type-dooel",
+    "po-type-doo",
+    "po-type-pdoo",
+    "po-type-ad",
+    "po-type-jtd",
+    "po-type-kd",
+    "po-type-branch",
+    "po-type-other",
+  ],
   ["ddv-voluntary", "ddv-mandatory"],
 ];
 
@@ -21,5 +30,6 @@ export function entityForDocumentChoice(key: string): BusinessEntityType | undef
   if (key === "po-type-tp") return "tp";
   if (key === "po-type-dooel") return "dooel";
   if (key === "po-type-doo") return "doo";
+  if (key === "po-type-pdoo") return "pdoo";
   return undefined;
 }

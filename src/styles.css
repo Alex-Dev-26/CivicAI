@@ -152,8 +152,8 @@
 }
 
 @media print {
-  @page { size: A4; margin: 18mm; }
-  body:has(.life-event-workspace) { background: var(--card); color: var(--foreground); }
+  @page { size: A4; margin: 0; }
+  body:has(.life-event-workspace) { background: #fff; color: var(--foreground); }
   body:has(.life-event-workspace) .site-header,
   body:has(.life-event-workspace) .home-content,
   .life-event-workspace .workspace-controls,
@@ -161,7 +161,19 @@
   .life-event-workspace { max-width: none; padding: 0; margin: 0; }
   .life-event-workspace .form-previews { border: 0; padding: 0; margin: 0; }
   .life-event-workspace .form-previews > div:last-child { display: block; }
-  .prepared-form { border: 0; border-radius: 0; padding: 0; max-width: none; break-after: page; }
+  .prepared-form {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 14mm 16mm !important;
+    margin: 0 !important;
+    max-width: none !important;
+    break-after: page;
+  }
+  .prepared-form.obrazec-po-sheet {
+    padding: 9mm 13mm !important;
+    break-inside: avoid;
+  }
   .prepared-form:last-child { break-after: auto; }
   .prepared-form dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .prepared-form a { text-decoration: none; }

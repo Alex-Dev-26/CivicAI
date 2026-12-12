@@ -12,7 +12,7 @@ import {
   type PreparedForm,
 } from "@/lib/life-event-forms";
 
-export type BusinessEntityType = "tp" | "dooel" | "doo";
+export type BusinessEntityType = "tp" | "dooel" | "doo" | "pdoo";
 export type SubmissionChannel = "e-registration" | "agent";
 export type EmploymentPlan = "employing" | "founder-only";
 export type VatPlan = "standard" | "voluntary-vat";
@@ -35,6 +35,9 @@ export type BusinessTypeOption = {
   id: BusinessEntityType;
   shortLabel: string;
   fullTitle: string;
+  owners: string;
+  liability: string;
+  bestFor: string;
   tagline: string;
   tooltipDetail: string;
   badges: string[];
@@ -43,36 +46,58 @@ export type BusinessTypeOption = {
 
 export const BUSINESS_TYPE_OPTIONS: BusinessTypeOption[] = [
   {
-    id: "dooel",
-    shortLabel: "ДООЕЛ",
-    fullTitle: "Друштво со ограничена одговорност од едно лице",
-    tagline: "Најчест избор за еден основач кој сака одвоено правно лице.",
-    tooltipDetail:
-      "Еден основач формира правно лице одвоено од личниот имот. Се регистрира електронски во ЦРРСМ со Изјава за основање и ЗП образец (рок од 4 часа според порталот).",
-    badges: ["1 основач", "Ограничена одговорност", "Рок: ~4 часа"],
-    sourceUrl:
-      "https://uslugi.gov.mk/service/osnovanje-na-drushtvo-so-ogranichena-odgovornost-od-edno-lice-dooel-5026",
-  },
-  {
     id: "tp",
     shortLabel: "ТП",
     fullTitle: "Трговец поединец",
-    tagline: "Едноставен старт за самостојни занаетчии, услуги и фриленсери.",
+    owners: "1 физичко лице",
+    liability: "Лична",
+    bestFor: "Самостојни вршители на дејност, занаетчии и даватели на услуги",
+    tagline: "Самостојни вршители на дејност, занаетчии и даватели на услуги",
     tooltipDetail:
       "Физичко лице кое самостојно врши трговска дејност. Нема потреба од основачки влог за друштво, но трговецот поединец одговара за обврските лично со целиот свој имот.",
-    badges: ["Самостојно лице", "Без основачки влог", "Лична одговорност"],
+    badges: ["1 физичко лице", "Лична одговорност"],
     sourceUrl: "https://uslugi.gov.mk/lifeevent/zapochnuvanje-biznis-111",
+  },
+  {
+    id: "dooel",
+    shortLabel: "ДООЕЛ",
+    fullTitle: "Друштво со ограничена одговорност од едно лице",
+    owners: "1 сопственик",
+    liability: "Ограничена",
+    bestFor: "Компанија со еден основач и можност за понатамошен раст",
+    tagline: "Компанија со еден основач и можност за понатамошен раст",
+    tooltipDetail:
+      "Еден основач формира правно лице одвоено од личниот имот. Се регистрира електронски во ЦРРСМ со Изјава за основање и пропишани изјави.",
+    badges: ["1 сопственик", "Ограничена одговорност"],
+    sourceUrl:
+      "https://uslugi.gov.mk/service/osnovanje-na-drushtvo-so-ogranichena-odgovornost-od-edno-lice-dooel-5026",
   },
   {
     id: "doo",
     shortLabel: "ДОО",
     fullTitle: "Друштво со ограничена одговорност (повеќе содружници)",
-    tagline: "За двајца или повеќе партнери кои делат удели во фирмата.",
+    owners: "2 или повеќе",
+    liability: "Ограничена",
+    bestFor: "Партнерски бизнис со повеќе содружници",
+    tagline: "Партнерски бизнис со повеќе содружници",
     tooltipDetail:
-      "Двајца или повеќе основачи склучуваат Договор за основање. Се поднесува електронски преку е-Регистрација (со дигитален потпис или преку Регистрационен агент; рок од 4 часа според порталот).",
-    badges: ["2+ партнери", "Договор за основање", "Рок: ~4 часа"],
+      "Двајца или повеќе основачи склучуваат Договор за основање. Се поднесува електронски преку е-Регистрација.",
+    badges: ["2 или повеќе", "Ограничена одговорност"],
     sourceUrl:
       "https://uslugi.gov.mk/service/Основање-на-Друштво-со-ограничена-одговорност-ДОО-5304",
+  },
+  {
+    id: "pdoo",
+    shortLabel: "ПДОО",
+    fullTitle: "Поедноставено друштво со ограничена одговорност",
+    owners: "1 до 3 физички лица",
+    liability: "Ограничена",
+    bestFor: "Помал почетен бизнис со поедноставени услови, главнина од 1 евро",
+    tagline: "Помал почетен бизнис со поедноставени услови, главнина од 1 евро",
+    tooltipDetail:
+      "Поедноставено ДОО за 1 до 3 физички лица согласно Законот за трговските друштва, со минимална основна главнина од 1 евро.",
+    badges: ["1 до 3 физички лица", "Ограничена одговорност", "Главнина од 1 евро"],
+    sourceUrl: "https://www.crm.com.mk/mk/uslugi/izvrsham-upis-ili-zavrsham-obvrska/osnovaj-nov-subjekt",
   },
 ];
 
@@ -88,7 +113,13 @@ const UNCONFIRMED_DEADLINE = "Не е потврден рок — провере
 
 export function getBusinessFields(profile: BusinessWizardProfile): WalletField[] {
   const entityLabel =
-    profile.entityType === "tp" ? "ТП" : profile.entityType === "doo" ? "ДОО" : "ДООЕЛ";
+    profile.entityType === "tp"
+      ? "ТП"
+      : profile.entityType === "doo"
+        ? "ДОО"
+        : profile.entityType === "pdoo"
+          ? "ПДОО"
+          : "ДООЕЛ";
 
   const fields: WalletField[] = [
     {

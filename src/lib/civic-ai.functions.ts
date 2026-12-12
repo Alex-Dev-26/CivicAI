@@ -533,14 +533,23 @@ function resolveDocumentLegalContext(title: string): string {
   if (t.includes("образец по") || t.includes("основање на субјект")) {
     return DOCUMENT_LEGAL_CONTEXT["obrazec_po"]!;
   }
-  if (t.includes("одлука") || t.includes("договор") || t.includes("изјава за основање")) {
-    return `${DOCUMENT_LEGAL_CONTEXT["izjava_osnovanje_odluka"]!}\n${DOCUMENT_LEGAL_CONTEXT["izjavi_29_32"]!}`;
+  if (t.includes("договор за основање")) {
+    return `${DOCUMENT_LEGAL_CONTEXT["dogovor_osnovanje"]!}\n${DOCUMENT_LEGAL_CONTEXT["izjavi_29_32"]!}`;
+  }
+  if (t.includes("изјава за основање")) {
+    return DOCUMENT_LEGAL_CONTEXT["izjava_osnovanje"]!;
+  }
+  if (t.includes("183") || t.includes("управител")) {
+    return DOCUMENT_LEGAL_CONTEXT["izjava_upravitel_183"]!;
+  }
+  if (t.includes("член 29") || t.includes("чл. 29")) {
+    return DOCUMENT_LEGAL_CONTEXT["izjavi_29_32"]!;
   }
   if (t.includes("ахв") || t.includes("храна") || t.includes("46в03")) {
     return DOCUMENT_LEGAL_CONTEXT["ahv_hrana"]!;
   }
-  if (t.includes("ујп") || t.includes("ддв") || t.includes("рдо")) {
-    return DOCUMENT_LEGAL_CONTEXT["ujp_ddv_rdo"]!;
+  if (t.includes("ујп") || t.includes("ддв") || t.includes("данокот на додадена вредност")) {
+    return DOCUMENT_LEGAL_CONTEXT["ujp_ddv"]!;
   }
   return Object.values(DOCUMENT_LEGAL_CONTEXT).join("\n");
 }
