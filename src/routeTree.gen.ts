@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as LawZtdRouteImport } from './routes/law.ztd'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +29,44 @@ const HowItWorksRoute = HowItWorksRouteImport.update({
   path: '/how-it-works',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LawZtdRoute = LawZtdRouteImport.update({
+  id: '/law/ztd',
+  path: '/law/ztd',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chat': typeof ChatRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/law/ztd': typeof LawZtdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/chat': typeof ChatRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/law/ztd': typeof LawZtdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/chat': typeof ChatRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/law/ztd': typeof LawZtdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/chat' | '/how-it-works'
+  fullPaths: '/' | '/chat' | '/how-it-works' | '/law/ztd'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/chat' | '/how-it-works'
-  id: '__root__' | '/' | '/chat' | '/how-it-works'
+  to: '/' | '/chat' | '/how-it-works' | '/law/ztd'
+  id: '__root__' | '/' | '/chat' | '/how-it-works' | '/law/ztd'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChatRoute: typeof ChatRoute
   HowItWorksRoute: typeof HowItWorksRoute
+  LawZtdRoute: typeof LawZtdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +92,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HowItWorksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/law/ztd': {
+      id: '/law/ztd'
+      path: '/law/ztd'
+      fullPath: '/law/ztd'
+      preLoaderRoute: typeof LawZtdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChatRoute: ChatRoute,
   HowItWorksRoute: HowItWorksRoute,
+  LawZtdRoute: LawZtdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

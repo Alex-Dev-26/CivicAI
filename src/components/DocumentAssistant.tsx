@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { askDocumentAI } from "@/lib/civic-ai.functions";
 import { sanitizeCitizenText } from "@/lib/privacy";
+import { lawPageHref, openLaw } from "@/lib/law";
+import type { PageContext } from "@/lib/law-citation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VoiceMicButton } from "@/components/DirectMediaControls";
@@ -102,17 +104,30 @@ function FormattedAnswerText({ text }: { text: string }) {
 export function DocumentAssistant({
   title,
   paperRef,
+  interview,
 }: {
   title: string;
   paperRef: React.RefObject<HTMLDivElement | null>;
+  interview?: ReactNode;
 }) {
   const ask = useServerFn(askDocumentAI);
-  const mutation = useMutation({ mutationFn: ask });
+  const mutation = useMutation({
+    mutationFn: (input: Parameters<typeof ask>[0]) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      return Promise.race([
+        ask(input),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("timeout")), 21_000);
+        }),
+      ]).finally(() => clearTimeout(timer));
+    },
+  });
+  const [context, setContext] = useState<PageContext | undefined>();
   const [question, setQuestion] = useState("");
   const [quote, setQuote] = useState("");
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [shrunk, setShrunk] = useState(false);
-  const [selection, setSelection] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [selection, setSelection] = useState<{ text: string; x: number; y: number; page?: number | undefined } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -128,7 +143,11 @@ export function DocumentAssistant({
         return;
       }
       const rect = selected.getRangeAt(0).getBoundingClientRect();
+      const anchor = selected.anchorNode;
+      const element = anchor instanceof Element ? anchor : anchor?.parentElement;
+      const page = Number(element?.closest<HTMLElement>("[data-page]")?.dataset["page"]) || undefined;
       setSelection({
+        page,
         text: sanitizeCitizenText(selected.toString()).slice(0, 1500),
         x: Math.max(12, Math.min(rect.left, window.innerWidth - 160)),
         y: Math.max(12, rect.top - 42),
@@ -153,18 +172,27 @@ export function DocumentAssistant({
     <Button
       type="button"
       size="sm"
-      className="fixed z-40 h-8 rounded-full px-3 text-xs shadow-md"
+      className="fixed z-[70] h-8 rounded-full px-3 text-xs shadow-md"
       style={{ left: selection.x, top: selection.y }}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => {
         setQuote(selection.text);
+        setContext(undefined);
+        const page = selection.page;
+        if (page) {
+          // Send the selected page and the next one along with the question.
+          const texts = [page, page + 1].map((n) =>
+            (paperRef.current?.querySelector(`[data-page="${n}"] .textLayer`)?.textContent ?? "").slice(0, 12000),
+          );
+          setContext({ page, texts });
+        }
         setSelection(null);
         setShrunk(false);
         window.getSelection()?.removeAllRanges();
         setTimeout(() => inputRef.current?.focus(), 0);
       }}
     >
-      ✨ Ask CivicAI
+      ✨ Прашај го CivicAI
     </Button>
   ) : null;
 
@@ -216,12 +244,14 @@ export function DocumentAssistant({
 
         {/* Scrollable Answer Area */}
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
-          {!mutation.data && !mutation.isPending && !mutation.error && (
+          {interview}
+
+          {!interview && !mutation.data && !mutation.isPending && !mutation.error && (
             <div className="space-y-2 rounded-2xl border border-dashed border-border bg-muted/30 p-3.5 text-xs text-muted-foreground">
               <p className="font-semibold text-foreground">Прашајте за овој документ</p>
               <p>
                 Селектирајте кое било поле или текст во документот и кликнете{" "}
-                <strong className="text-foreground">✨ Ask CivicAI</strong>, или напишете прашање подолу.
+                <strong className="text-foreground">✨ Прашај го CivicAI</strong>, или напишете прашање подолу.
               </p>
             </div>
           )}
@@ -234,9 +264,12 @@ export function DocumentAssistant({
           )}
 
           {mutation.error && (
-            <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-              {mutation.error.message}
-            </p>
+            <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              <p>Одговорот трае подолго од очекуваното.</p>
+              <Button type="button" size="sm" variant="outline" onClick={() => mutation.variables && mutation.mutate(mutation.variables)}>
+                Обиди се повторно
+              </Button>
+            </div>
           )}
 
           {mutation.data && (
@@ -279,6 +312,16 @@ export function DocumentAssistant({
                     <li key={i}>{step}</li>
                   ))}
                 </ol>
+              )}
+
+              {mutation.data.law && (
+                <a
+                  className="mt-2.5 inline-block rounded-full border border-primary/40 bg-interaction px-3 py-1 text-[11px] font-semibold text-primary hover:border-primary"
+                  href={lawPageHref(mutation.data.law.page, mutation.data.law.quote)}
+                  onClick={(event) => openLaw(event, mutation.data.law!)}
+                >
+                  {mutation.data.law.label}
+                </a>
               )}
 
               {mutation.data.sources.length > 0 && (
@@ -335,6 +378,7 @@ export function DocumentAssistant({
                     cleanQuestion || "Објасни го овој извадок и што треба да внесам тука.",
                   title,
                   quote: cleanQuote,
+                  ...(cleanQuote && context ? { context } : {}),
                 },
               });
             }}

@@ -193,3 +193,62 @@
     color: var(--color-foreground);
   }
 }
+
+/* Law guide: one yellow bar with underline per line of the cited sentence. */
+.textLayer mark.law-mark {
+  color: transparent;
+  background: none;
+  padding: 0;
+}
+.law-line {
+  position: absolute;
+  pointer-events: none;
+  background: rgb(253 224 71 / 0.5);
+  border-bottom: 2px solid #eab308;
+  mix-blend-mode: multiply;
+}
+
+
+/* Minimal pdf.js text layer (the library's full viewer CSS does not build here). */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  transform-origin: 0 0;
+  forced-color-adjust: none;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer ::selection {
+  background: rgb(47 127 209 / 0.3);
+}
+
+/* Field picked from the document check. */
+.check-pointed {
+  outline: 3px solid #eab308 !important;
+  outline-offset: 2px;
+  background: rgb(253 224 71 / 0.35) !important;
+}

@@ -1,3 +1,4 @@
+import { GuideLink } from "@/components/GuideIcon";
 import { Download, Info, Lock, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,24 +52,25 @@ export function ProfileMenu() {
 
   return (
     <>
+      <div className="flex shrink-0 items-center gap-3">
+      <GuideLink />
       <button
         type="button"
         onClick={() => setProfileDialogOpen(true)}
         aria-label="Кориснички профил"
         title={displayName}
-        className={`relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full border transition-all ${
-          sections.length > 0
-            ? "border-primary bg-primary text-xs font-bold text-primary-foreground shadow-xs"
-            : "border-border bg-card text-foreground hover:border-primary/50"
-        } ${avatarPulse ? "ring-4 ring-emerald-500/45 scale-105" : ""}`}
+        className={`relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full border-[2.5px] border-[#10233d] bg-[#2f7fd1] text-xs font-bold text-white transition-transform hover:scale-110 ${
+          avatarPulse ? "scale-105 ring-4 ring-emerald-500/45" : ""
+        }`}
       >
         {initials ? <span>{initials}</span> : <UserRound className="h-4.5 w-4.5" />}
         {hasExtendedData && (
-          <span className="absolute -bottom-0.5 -right-0.5 grid h-3.5 w-3.5 place-items-center rounded-full border-2 border-background bg-emerald-600 text-[8px] text-white">
+          <span className="absolute -bottom-0.5 -right-0.5 grid h-3.5 w-3.5 place-items-center rounded-full border-2 border-[#10233d] bg-[#f4b740] text-[8px] text-[#10233d]">
             <Lock className="h-2 w-2" />
           </span>
         )}
       </button>
+      </div>
 
       <Dialog open={profileDialogOpen} onOpenChange={setProfileDialogOpen}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-md">

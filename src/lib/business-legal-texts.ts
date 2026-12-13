@@ -51,7 +51,7 @@ export const TEXT_A_IZJAVA_OSNOVANJE_DOOEL = `Врз основа на одре�
 
 Член 7
 
-Основната главнина на друштвото е непаричен влог во вредност од 5.000,00 Евра кој основачот не го вложува при основањето на Друштвото, а истиот ќе го внесе во друштвото во рок од (1 една ) година од денот на објавувањето на уписот на Друштвото на ВЕБ страницата на Централниот регистар на Република Македонија.
+Основната главнина на друштвото е паричен влог и изнесува {capital_amount} во денарска противвредност според средниот курс на Народната банка на Република Северна Македонија на денот на уплатата. Влогот не се уплатува пред поднесувањето на пријавата за упис, а основачот ќе го уплати во целост во рок од една година од денот на објавувањето на уписот на основањето на Друштвото.
 
 Член 8
 
@@ -116,6 +116,16 @@ export const TEXT_A_IZJAVA_OSNOVANJE_DOOEL = `Врз основа на одре�
 _________________
 
 {founder_name}`;
+
+/** ПДОО capital must be paid in full before registration (ЗТД чл. 172-а). */
+export function foundingStatementTemplate(entityType: string) {
+  return entityType === "pdoo"
+    ? TEXT_A_IZJAVA_OSNOVANJE_DOOEL.replace(
+        /Влогот не се уплатува пред[^\n]*?основањето на Друштвото\./,
+        "Влогот се уплаќа во целост пред поднесувањето на пријавата за упис.",
+      )
+    : TEXT_A_IZJAVA_OSNOVANJE_DOOEL;
+}
 
 export const TEXT_B_IZJAVA_OSNOVAC_29_32 = `Врз основа на член 29 и 32 од Законот за трговски друштва (Службен весник на Р.М. бр. 28/04, 84/05, 25/07, 87/08, 42/10, 48/10, 24/11, 166/12, 70/13, 199/13, 120/13, 187/13, 38/14 и 41/14) основачот на {firm_name} од {city}:
 
@@ -401,10 +411,10 @@ export const LEGAL_TOKEN_MAP: Record<string, LegalTokenMeta> = {
   member2_street: { fieldKey: "coFounderStreet", label: "Содружник 2 — улица", placeholder: "Улица", minCh: 14 },
   member2_street_no: { fieldKey: "coFounderHouseNumber", label: "Содружник 2 — број", placeholder: "Бр.", minCh: 4 },
   member2_embg: { fieldKey: "coFounderEmbg", label: "Содружник 2 — ЕМБГ", placeholder: "13 цифри", minCh: 14 },
-  capital_amount: { fieldKey: "capitalAmount", label: "Основна главнина", placeholder: "5.000 евра", minCh: 11 },
-  member1_contribution: { fieldKey: "member1Contribution", label: "Влог на содружник 1", placeholder: "2.500 евра", minCh: 11 },
+  capital_amount: { fieldKey: "capitalAmount", label: "Основна главнина", placeholder: "Износ", minCh: 11 },
+  member1_contribution: { fieldKey: "member1Contribution", label: "Влог на содружник 1", placeholder: "Износ", minCh: 11 },
   member1_percent: { fieldKey: "member1Percent", label: "Удел на содружник 1 (%)", placeholder: "50", minCh: 4 },
-  member2_contribution: { fieldKey: "member2Contribution", label: "Влог на содружник 2", placeholder: "2.500 евра", minCh: 11 },
+  member2_contribution: { fieldKey: "member2Contribution", label: "Влог на содружник 2", placeholder: "Износ", minCh: 11 },
   member2_percent: { fieldKey: "member2Percent", label: "Удел на содружник 2 (%)", placeholder: "50", minCh: 4 },
   manager1_name: { fieldKey: "managerName", label: "Управител 1 — име и презиме", placeholder: "Име и презиме", minCh: 16 },
   manager1_street: { fieldKey: "managerStreet", label: "Управител 1 — улица", placeholder: "Улица", minCh: 14 },
@@ -439,7 +449,7 @@ export function transliterateToLatin(input: string): string {
  * - {manager2_...} defaults to Founder 2 when not independently set
  * - {city} (companyCity) defaults to seat city / founder city
  * - {date} defaults to today
- * - Capital defaults to 5.000 евра; ДОО percentages default to 50 and 50
+ * - ДОО percentages default to 50 and 50; capital is never filled automatically
  */
 export function withBusinessDefaults(
   raw: Partial<CitizenProfileData>,
@@ -455,13 +465,8 @@ export function withBusinessDefaults(
 
   if (options.includeBuiltInDefaults) {
     if (canDefault("docDate") && options.dateStr) next.docDate = options.dateStr;
-    if (canDefault("foundingCapital")) next.foundingCapital = "5.000";
-    if (canDefault("capitalCurrency")) next.capitalCurrency = "евра";
-    if (canDefault("capitalAmount")) next.capitalAmount = "5.000 евра";
     if (canDefault("member1Percent")) next.member1Percent = "50";
     if (canDefault("member2Percent")) next.member2Percent = "50";
-    if (canDefault("member1Contribution")) next.member1Contribution = "2.500 евра";
-    if (canDefault("member2Contribution")) next.member2Contribution = "2.500 евра";
   }
 
   // Founder 1 name / address sync

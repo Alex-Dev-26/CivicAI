@@ -1,3 +1,4 @@
+import { GuideLink } from "@/components/GuideIcon";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, Info, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,9 +56,12 @@ export function LandingPage() {
               </a>
             ))}
           </nav>
-          <Button asChild className="rounded-full px-5 font-semibold">
-            <Link to="/chat">Започни</Link>
-          </Button>
+          <div className="flex items-center gap-3">
+            <GuideLink />
+            <Button asChild className="rounded-full px-5 font-semibold">
+              <Link to="/chat">Започни</Link>
+            </Button>
+          </div>
         </div>
       </header>
 

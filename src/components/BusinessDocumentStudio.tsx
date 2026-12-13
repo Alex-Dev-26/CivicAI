@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { DocumentAssistant } from "@/components/DocumentAssistant";
+import { BusinessInterview } from "@/components/BusinessInterview";
+import { BusinessCheck } from "@/components/BusinessCheck";
+import { checkBusinessDocuments } from "@/lib/business-check";
 import { entityForDocumentChoice, updateDocumentChoice } from "@/lib/document-controls";
 import {
   ArrowLeft,
@@ -10,7 +13,7 @@ import {
   ChevronRight,
   Download,
   Landmark,
-  Layers,
+  Layers, ListChecks
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,35 +40,6 @@ import { transliterateToLatin, withBusinessDefaults } from "@/lib/business-legal
 import { OfficialBusinessFormPaper } from "@/components/OfficialBusinessForms";
 import { BusinessStartPicker } from "@/components/BusinessStartPicker";
 import { ProfileMenu } from "@/components/ProfileMenu";
-
-/** Guide Book icon with circled 'i'. */
-function GuideBookIcon() {
-  return (
-    <svg
-      viewBox="0 0 64 64"
-      fill="none"
-      aria-hidden="true"
-      className="h-7 w-7"
-    >
-      <path
-        d="M15 9h31v38H15a5 5 0 0 0-5 5V14a5 5 0 0 1 5-5Z"
-        stroke="currentColor"
-        strokeWidth="3.6"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M10 52a5 5 0 0 0 5 5h31V47H15a5 5 0 0 0-5 5Z"
-        stroke="currentColor"
-        strokeWidth="3.6"
-        strokeLinejoin="round"
-      />
-      <line x1="17" y1="52" x2="46" y2="52" stroke="currentColor" strokeWidth="2.8" />
-      <circle cx="30" cy="27" r="10.5" stroke="#22c1c3" strokeWidth="3.5" />
-      <circle cx="30" cy="22.3" r="1.7" fill="#22c1c3" />
-      <path d="M30 26.5v6" stroke="#22c1c3" strokeWidth="3.4" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 /**
  * Header miniature document sketch with short label below.
@@ -202,14 +176,12 @@ export function BusinessDocumentStudio({
 
   const [docValues, setDocValues] = useState<Partial<CitizenProfileData>>(() => ({
     docDate: nowDateStr,
-    foundingCapital: "5.000",
-    capitalCurrency: "евра",
-    capitalAmount: "5.000 евра",
     member1Percent: "50",
     member2Percent: "50",
-    member1Contribution: "2.500 евра",
-    member2Contribution: "2.500 евра",
   }));
+  const [interviewStep, setInterviewStep] = useState(0);
+  const [showCheck, setShowCheck] = useState(false);
+  const [pointedField, setPointedField] = useState<{ key: string } | null>(null);
 
   // Tracks fields explicitly edited independently by the user (e.g. custom manager != founder)
   const overriddenKeysRef = useRef<Set<keyof CitizenProfileData>>(new Set());
@@ -270,6 +242,27 @@ export function BusinessDocumentStudio({
     }
     return basePreviewValues;
   }, [activeDoc.id, basePreviewValues, dismissedPreviewDocs]);
+
+  const findings = useMemo(
+    () => (showCheck ? checkBusinessDocuments(compiledDocs, config.entityType, effectiveDocValues) : []),
+    [showCheck, compiledDocs, config.entityType, effectiveDocValues],
+  );
+
+  // Scroll to a field picked in the check list. It is not focused, so no suggestion gets filled in.
+  useEffect(() => {
+    if (!pointedField) return;
+    const field = paperRef.current?.querySelector<HTMLElement>(`[data-field="${pointedField.key}"]`);
+    if (!field) return;
+    field.classList.add("check-pointed");
+    // Wait, or the thumbnail strip's own scroll cancels this one.
+    const scroll = setTimeout(() => field.scrollIntoView?.({ behavior: "smooth", block: "center" }), 350);
+    const timer = setTimeout(() => field.classList.remove("check-pointed"), 2500);
+    return () => {
+      clearTimeout(scroll);
+      clearTimeout(timer);
+      field.classList.remove("check-pointed");
+    };
+  }, [pointedField]);
 
   // Run compiling animation
   useEffect(() => {
@@ -436,7 +429,7 @@ export function BusinessDocumentStudio({
 
     // Capital sync between Образец ПО and Договор за основање
     if (key === "foundingCapital" || key === "capitalCurrency") {
-      const cap = (key === "foundingCapital" ? value : (prev.foundingCapital ?? "5.000")).trim();
+      const cap = (key === "foundingCapital" ? value : (prev.foundingCapital ?? "")).trim();
       const cur = (key === "capitalCurrency" ? value : (prev.capitalCurrency ?? "евра")).trim();
       if (!ov.has("capitalAmount") && cap) next.capitalAmount = cur ? `${cap} ${cur}` : cap;
     }
@@ -545,54 +538,6 @@ export function BusinessDocumentStudio({
             </button>
 
             <div className="flex shrink-0 items-center gap-3.5">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Водич за документите"
-                    title="Водич за документите"
-                    className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-foreground transition-transform hover:scale-105 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <GuideBookIcon />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-84 space-y-2.5 rounded-xl p-4 text-xs">
-                  <p className="font-serif text-sm font-bold">Водич и правен основ на пакетот</p>
-                  <p className="text-muted-foreground">
-                    <strong>Споделени податоци:</strong> Основачот, називот, седиштето, управителот, шифрата на дејност и телефонот се внесуваат еднаш и се синхронизираат низ целиот пакет.
-                  </p>
-                  <ul className="space-y-1 border-t border-border pt-2 text-[11px] text-muted-foreground">
-                    <li>
-                      <strong>ЗТД чл. 170 став 3:</strong> еден основач донесува Изјава за основање (ДООЕЛ).
-                    </li>
-                    <li>
-                      <strong>ЗТД чл. 29 и 32:</strong> задолжителни изјави од основачите.
-                    </li>
-                    <li>
-                      <strong>ЗТД чл. 183:</strong> изјава од управителот за прифаќање на именувањето.
-                    </li>
-                    <li>
-                      <strong>ПДОО и основна главнина:</strong> согласно Законот за трговските друштва.
-                    </li>
-                    <li>
-                      <strong>ДДВ-01:</strong> согласно Законот за данокот на додадена вредност (ЕДБ доаѓа преку Централниот регистар).
-                    </li>
-                    <li>
-                      <strong>АХВ (Закон за безбедност на храната):</strong> чл. 48 став 2 и чл. 49 за регистрација на објекти со храна (по чл. 51 за храна од животинско потекло е потребно одобрение на посебен образец).
-                    </li>
-                  </ul>
-                  <div className="border-t border-border pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setStage("picker")}
-                      className="cursor-pointer font-semibold text-primary underline"
-                    >
-                      Промени правна форма / дејност / ДДВ →
-                    </button>
-                  </div>
-                </PopoverContent>
-              </Popover>
-
               <ProfileMenu />
             </div>
           </div>
@@ -700,6 +645,25 @@ export function BusinessDocumentStudio({
                   </button>
 
                   <div className="min-w-0 max-w-[820px] flex-1">
+                    <div className="mb-3 flex justify-center print:hidden">
+                      <button
+                        type="button"
+                        onClick={() => setShowCheck(true)}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold shadow-sm hover:border-primary hover:text-primary"
+                      >
+                        <ListChecks className="h-4 w-4" /> Провери ги документите
+                      </button>
+                    </div>
+                    {showCheck && (
+                      <BusinessCheck
+                        findings={findings}
+                        onClose={() => setShowCheck(false)}
+                        onSelect={(finding) => {
+                          setActiveDocId(finding.docId);
+                          setPointedField({ key: finding.fieldKey });
+                        }}
+                      />
+                    )}
                     <div ref={paperRef} className="relative">
                       <OfficialBusinessFormPaper
                         doc={activeDoc}
@@ -789,7 +753,19 @@ export function BusinessDocumentStudio({
                 </div>
               </div>
 
-              <DocumentAssistant title={activeDoc.officialTitle} paperRef={paperRef} />
+              <DocumentAssistant
+                title={activeDoc.officialTitle}
+                paperRef={paperRef}
+                interview={
+                  <BusinessInterview
+                    entityType={config.entityType}
+                    step={interviewStep}
+                    values={docValues}
+                    onStep={setInterviewStep}
+                    onAnswer={handleFieldChange}
+                  />
+                }
+              />
             </div>
           </div>
         )}

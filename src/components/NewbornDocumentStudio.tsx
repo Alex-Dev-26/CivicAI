@@ -26,20 +26,6 @@ import {
   type NewbornValues,
 } from "@/lib/newborn-documents";
 
-/** Guide Book icon with circled 'i' (same as the business studio). */
-function GuideBookIcon() {
-  return (
-    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-7 w-7">
-      <path d="M15 9h31v38H15a5 5 0 0 0-5 5V14a5 5 0 0 1 5-5Z" stroke="currentColor" strokeWidth="3.6" strokeLinejoin="round" />
-      <path d="M10 52a5 5 0 0 0 5 5h31V47H15a5 5 0 0 0-5 5Z" stroke="currentColor" strokeWidth="3.6" strokeLinejoin="round" />
-      <line x1="17" y1="52" x2="46" y2="52" stroke="currentColor" strokeWidth="2.8" />
-      <circle cx="30" cy="27" r="10.5" stroke="#22c1c3" strokeWidth="3.5" />
-      <circle cx="30" cy="22.3" r="1.7" fill="#22c1c3" />
-      <path d="M30 26.5v6" stroke="#22c1c3" strokeWidth="3.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /** Miniature A4 sketch with a short name, above the sheet. */
 function HeaderMiniDocSketch({
   doc,
@@ -312,40 +298,6 @@ export function NewbornDocumentStudio({
               <span className="font-serif text-xl font-bold">CivicAI</span>
             </button>
             <div className="flex shrink-0 items-center gap-3.5">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Водич за листовите"
-                    title="Водич за листовите"
-                    className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-foreground transition-transform hover:scale-105 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <GuideBookIcon />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-80 space-y-2.5 rounded-xl p-4 text-xs">
-                  <p className="font-serif text-sm font-bold">Како функционира студиото</p>
-                  <p className="text-muted-foreground">
-                    <strong>Директен внес:</strong> Кликнете на кое било поле во листот и пишувајте директно.
-                  </p>
-                  <p className="text-muted-foreground">
-                    <strong>ВИ пополнување:</strong> Сивите полиња се предлози од вашиот профил (само за родителот).
-                    Податоците за детето никогаш не се зачувуваат.
-                  </p>
-                  <p className="text-muted-foreground">
-                    <strong>Прашај CivicAI:</strong> Селектирајте текст во листот за објаснување со законски основ.
-                  </p>
-                  <div className="border-t border-border pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setStage("picker")}
-                      className="cursor-pointer font-semibold text-primary underline"
-                    >
-                      Промени ги одговорите (дете по ред, заедница, породилно, пасош) →
-                    </button>
-                  </div>
-                </PopoverContent>
-              </Popover>
               <ProfileMenu />
             </div>
           </div>

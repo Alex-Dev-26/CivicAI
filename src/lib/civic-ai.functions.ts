@@ -8,12 +8,13 @@ import { LIFE_EVENTS, getLifeEvent, type LifeEventId } from "@/lib/life-events";
 import { sanitizeCitizenText, sanitizeChatHistory } from "@/lib/privacy";
 import {
   COMMON_BUSINESS_RULES,
-  DOCUMENT_AI_SYSTEM_PROMPT,
   DOCUMENT_LEGAL_CONTEXT,
   NEWBORN_COMMON_RULES,
   resolveNewbornLegalContext,
 } from "@/lib/document-ai-context";
 import { safeProfileUpdates, type ProfileUpdate } from "@/lib/profile-sections";
+import { LAW_ARTICLES_PROMPT, verifyCitation, type PageContext } from "@/lib/law-citation";
+import { LAW_TITLE, type LawCitation } from "@/lib/law";
 import { z } from "zod";
 
 const LLM_BASE_URL =
@@ -73,6 +74,7 @@ export type CivicAnswer = {
   verification_status: VerificationStatus;
   verification_issues?: string[];
   profile_updates?: ProfileUpdate[];
+  law?: LawCitation;
 };
 
 export type DraftAnswer = Omit<
@@ -570,63 +572,111 @@ function resolveDocumentLegalContext(title: string): string {
   return Object.values(DOCUMENT_LEGAL_CONTEXT).join("\n");
 }
 
-export const askDocumentAI = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => {
-    const parsed = z.object({ question: z.string().trim().min(1).max(1000), title: z.string().max(200), quote: z.string().max(1500) }).parse(input);
-    return { question: sanitizeCitizenText(parsed.question), title: sanitizeCitizenText(parsed.title), quote: sanitizeCitizenText(parsed.quote) };
-  })
-  .handler(async ({ data }): Promise<CivicAnswer> => {
-    const newbornContext = resolveNewbornLegalContext(data.title);
-    const docContext = newbornContext ?? resolveDocumentLegalContext(data.title);
-    const userContent = [
-      `АКТИВЕН ДОКУМЕНТ: ${data.title}`,
-      data.quote ? `СЕЛЕКТИРАН ТЕКСТ / ПОЛЕ: „${data.quote}“` : "",
-      `ПРАШАЊЕ ОД КОРИСНИКОТ: ${data.question}`,
-      "",
-      "ПРАВЕН КОНТЕКСТ ЗА ДОКУМЕНТОТ:",
-      docContext,
-      newbornContext ? NEWBORN_COMMON_RULES : COMMON_BUSINESS_RULES,
-    ]
-      .filter(Boolean)
-      .join("\n");
+const LAW_ANSWER_RULES = `ФОРМАТ НА ИЗЛЕЗОТ: врати само JSON {"answer", "article", "quote"}.
+- "answer": одговор на македонски, најмногу 70 збора.
+- "article": бројот на членот од ЧЛЕНОВИ НА ЗТД на кој се потпира одговорот, инаку null.
+- "quote": САМО клучниот дел од реченицата што одговара на прашањето (4 до 15 збора, без запирка на крајот), препишан буквално од тој член или од ТЕКСТ ОД ЗАКОНОТ, инаку null.
+Ако членовите не го покриваат прашањето, одговори од општо знаење и врати article=null и quote=null. Не измислувај цитати.`;
 
-    const messages: OpenAI.ChatCompletionMessageParam[] = [
-      { role: "system", content: DOCUMENT_AI_SYSTEM_PROMPT },
-      { role: "user", content: userContent },
-    ];
+const LAW_ANSWER_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["answer", "article", "quote"],
+  properties: {
+    answer: { type: "string" },
+    article: { type: ["string", "null"] },
+    quote: { type: ["string", "null"] },
+  },
+} as const;
 
-    const call = async (model: string) => {
-      const completion = await getLLMClient().chat.completions.create(
-        {
-          model,
-          messages,
-          temperature: 0.2,
-          ...({ extra_body: getThinkingExtraBody(model) } as Record<string, unknown>),
+export function validateDocumentQuestion(input: unknown) {
+  const parsed = z
+    .object({
+      question: z.string().trim().min(1).max(1000),
+      title: z.string().max(200),
+      quote: z.string().max(1500),
+      context: z
+        .object({ page: z.number().int().min(1).max(283), texts: z.array(z.string().max(12000)).max(2) })
+        .optional(),
+    })
+    .parse(input);
+  return {
+    question: sanitizeCitizenText(parsed.question),
+    title: sanitizeCitizenText(parsed.title),
+    quote: sanitizeCitizenText(parsed.quote),
+    context: parsed.context
+      ? { page: parsed.context.page, texts: parsed.context.texts.map((t) => sanitizeCitizenText(t)) }
+      : undefined,
+  };
+}
+
+export async function answerDocumentQuestion(data: {
+  question: string;
+  title: string;
+  quote: string;
+  context?: PageContext | undefined;
+}): Promise<CivicAnswer> {
+  const newbornContext = resolveNewbornLegalContext(data.title);
+  const docContext =
+    data.title === LAW_TITLE ? "" : (newbornContext ?? resolveDocumentLegalContext(data.title));
+  const userContent = [
+    `ЧЛЕНОВИ НА ЗТД:\n${LAW_ARTICLES_PROMPT}`,
+    data.context ? `ТЕКСТ ОД ЗАКОНОТ (стр. ${data.context.page} и следната):\n${data.context.texts.join("\n")}` : "",
+    `АКТИВЕН ДОКУМЕНТ: ${data.title}`,
+    docContext ? `ПРАВЕН КОНТЕКСТ ЗА ДОКУМЕНТОТ:\n${docContext}\n${newbornContext ? NEWBORN_COMMON_RULES : COMMON_BUSINESS_RULES}` : "",
+    data.quote ? `СЕЛЕКТИРАН ТЕКСТ / ПОЛЕ: „${data.quote}“` : "",
+    `ПРАШАЊЕ ОД КОРИСНИКОТ: ${data.question}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const call = async (model: string) => {
+    const completion = await getLLMClient().chat.completions.create(
+      {
+        model,
+        messages: [
+          { role: "system", content: `Ти си CivicAI, правен асистент вграден во документите.\n${LAW_ANSWER_RULES}` },
+          { role: "user", content: userContent },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: "law_answer", schema: LAW_ANSWER_SCHEMA, strict: true },
         },
-        { signal: AbortSignal.timeout(DRAFT_TIMEOUT_MS) },
-      );
-      return completion.choices[0]?.message?.content?.trim() ?? "";
-    };
+        temperature: 0.2,
+        ...({ extra_body: getThinkingExtraBody(model) } as Record<string, unknown>),
+      },
+      { signal: AbortSignal.timeout(DRAFT_TIMEOUT_MS) },
+    );
+    return parseLLMJson<{ answer?: string; article?: string | null; quote?: string | null }>(
+      completion.choices[0]?.message?.content ?? "",
+    );
+  };
 
-    let answerText = "";
-    try {
-      answerText = await call(RESEARCH_MODEL);
-    } catch (err) {
-      if (!FALLBACK_MODEL || !shouldTryFallback(err)) throw err;
-      answerText = await call(FALLBACK_MODEL);
-    }
+  let result: Awaited<ReturnType<typeof call>>;
+  try {
+    result = await call(RESEARCH_MODEL);
+  } catch (err) {
+    if (!FALLBACK_MODEL || !shouldTryFallback(err)) throw err;
+    result = await call(FALLBACK_MODEL);
+  }
 
-    return {
-      summary: answerText || "Не можев да генерирам одговор во моментов.",
-      explanation: "",
-      required_documents: [],
-      eligibility: [],
-      steps: [],
-      sources: [],
-      suggested_life_event_id: null,
-      verification_status: "fast_path",
-    };
-  });
+  const law = verifyCitation(result.article, result.quote, data.context);
+  return {
+    summary: result.answer?.trim() || "Не можев да генерирам одговор во моментов.",
+    explanation: "",
+    required_documents: [],
+    eligibility: [],
+    steps: [],
+    sources: [],
+    suggested_life_event_id: null,
+    verification_status: "fast_path",
+    ...(law ? { law } : {}),
+  };
+}
+
+export const askDocumentAI = createServerFn({ method: "POST" })
+  .inputValidator(validateDocumentQuestion)
+  .handler(async ({ data }) => answerDocumentQuestion(data));
 
 const TEST_IMAGE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
 let imageCapability: { checkedAt: number; supported: boolean } | undefined;

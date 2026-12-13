@@ -9,7 +9,7 @@ import {
 } from "@/lib/business-documents";
 import {
   LEGAL_TOKEN_MAP,
-  TEXT_A_IZJAVA_OSNOVANJE_DOOEL,
+  foundingStatementTemplate,
   TEXT_B_IZJAVA_OSNOVAC_29_32,
   TEXT_C_IZJAVA_UPRAVITEL_32_183,
   TEXT_D_DOGOVOR_OSNOVANJE_DOO,
@@ -66,6 +66,7 @@ export function ClickableDocField({
           title={rawValue || ghostValue || label}
           data-field-state={state}
           data-ghost-field={ghostValue ? fieldKey : undefined}
+          data-field={fieldKey}
           value={rawValue}
           placeholder={ghostValue || placeholder}
           onFocus={() => {
@@ -93,6 +94,7 @@ export function ClickableDocField({
         title={rawValue || ghostValue || label}
         data-field-state={state}
         data-ghost-field={ghostValue ? fieldKey : undefined}
+        data-field={fieldKey}
         value={rawValue}
         placeholder={ghostValue || placeholder}
         onFocus={() => {
@@ -145,6 +147,7 @@ function ClickableEmbgBoxes({
     <div
       role="group"
       aria-label={label}
+      data-field={fieldKey}
       className="inline-flex overflow-hidden rounded-[4px] border border-stone-800 bg-white"
     >
       {Array.from({ length: 13 }, (_, index) => (
@@ -891,7 +894,7 @@ export function OfficialBusinessFormPaper({
         : undefined;
     return (
       <LegalTextDocumentPaper
-        template={TEXT_A_IZJAVA_OSNOVANJE_DOOEL}
+        template={foundingStatementTemplate(entityType)}
         shared={shared}
         notice={pdooNotice}
       />

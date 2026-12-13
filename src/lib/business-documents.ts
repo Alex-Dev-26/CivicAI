@@ -3,7 +3,7 @@ import type { BusinessEntityType } from "@/lib/business-wizard";
 import type { BusinessSectorPresetId, CitizenProfileData } from "@/lib/citizen-profile";
 import {
   LEGAL_TOKEN_MAP,
-  TEXT_A_IZJAVA_OSNOVANJE_DOOEL,
+  foundingStatementTemplate,
   TEXT_B_IZJAVA_OSNOVAC_29_32,
   TEXT_C_IZJAVA_UPRAVITEL_32_183,
   TEXT_D_DOGOVOR_OSNOVANJE_DOO,
@@ -559,7 +559,7 @@ export function buildOfficialDocumentsHtml(
     <div class="grid-3" style="margin-top:6px">
       <div><label>Општина и место</label><div class="cell-val">${val("companyMunicipality", "____")}, ${val("companyCity", "____")}</div></div>
       <div><label>Улица и број</label><div class="cell-val">${val("companyStreet", "________")} бр. ${val("companyHouseNumber", "__")}</div></div>
-      <div><label>7. Основна главнина</label><div class="cell-val">${config.entityType === "tp" ? "Не е применливо (ТП)" : `${val("foundingCapital", "5.000")} ${val("capitalCurrency", "евра")}`}</div></div>
+      <div><label>7. Основна главнина</label><div class="cell-val">${config.entityType === "tp" ? "Не е применливо (ТП)" : `${val("foundingCapital", "")} ${val("capitalCurrency", "")}`}</div></div>
     </div>
   </section>
   <section class="crm-box">
@@ -604,7 +604,7 @@ export function buildOfficialDocumentsHtml(
             ? `<div class="draft-banner">Забелешка за ПДОО: Официјалниот текст за ПДОО не е доставен — прикажан е текстот на Изјава за основање (за 1 основач) како привремен образец. Доколку ПДОО го основаат 2 или 3 физички лица, потребен е Договор за основање.</div>`
             : "";
         return [
-          `<article class="sheet serif-sheet">${pdooNotice}${renderLegalTemplateHtml(TEXT_A_IZJAVA_OSNOVANJE_DOOEL, values)}</article>`,
+          `<article class="sheet serif-sheet">${pdooNotice}${renderLegalTemplateHtml(foundingStatementTemplate(config.entityType), values)}</article>`,
         ];
       }
 
