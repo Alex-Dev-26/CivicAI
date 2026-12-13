@@ -254,11 +254,26 @@ describe("Conditional Audit-Only RVF", () => {
     expect(response.choices[0]?.message.content).toBe('{"summary":"OK"}');
     expect(usedModel).toBe(fresh.FALLBACK_MODEL);
     expect(mocks.chat).toHaveBeenCalledTimes(2);
-    const expectedThinking = (model: string | undefined) => (process.env["LLM_BASE_URL"] ?? "").includes("googleapis.com")
+    const expectedThinking = (model: string | undefined) => (process.env["LLM_BASE_URL"] ?? "https://generativelanguage.googleapis.com/v1beta/openai/").includes("googleapis.com")
       ? { google: { thinking_config: { thinking_level: model?.includes("flash-lite") ? "minimal" : "low" } } }
       : { chat_template_kwargs: { enable_thinking: false } };
-    expect(mocks.chat).toHaveBeenNthCalledWith(1, expect.objectContaining({ model: fresh.RESEARCH_MODEL, extra_body: expectedThinking(fresh.RESEARCH_MODEL) }));
-    expect(mocks.chat).toHaveBeenNthCalledWith(2, expect.objectContaining({ model: fresh.FALLBACK_MODEL, extra_body: expectedThinking(fresh.FALLBACK_MODEL) }));
+    expect(mocks.chat).toHaveBeenNthCalledWith(1, expect.objectContaining({ model: fresh.RESEARCH_MODEL, extra_body: expectedThinking(fresh.RESEARCH_MODEL) }), expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(mocks.chat).toHaveBeenNthCalledWith(2, expect.objectContaining({ model: fresh.FALLBACK_MODEL, extra_body: expectedThinking(fresh.FALLBACK_MODEL) }), expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  });
+});
+
+describe("Chat never hangs", () => {
+  it("tries the fallback model when the first one times out", async () => {
+    vi.stubEnv("RESEARCH_MODEL", "slow-test-model");
+    vi.stubEnv("VERIFY_MODEL", "verify-test-model");
+    vi.stubEnv("FALLBACK_MODEL", "fallback-test-model");
+    vi.resetModules();
+    const fresh = await import("../lib/civic-ai.functions");
+    mocks.chat
+      .mockRejectedValueOnce(Object.assign(new Error("timed out"), { name: "TimeoutError" }))
+      .mockResolvedValueOnce({ choices: [{ message: { content: '{"summary":"OK"}' } }] });
+    const { usedModel } = await fresh.createDraftCompletion([{ role: "user", content: "Тест" }]);
+    expect(usedModel).toBe("fallback-test-model");
   });
 });
 

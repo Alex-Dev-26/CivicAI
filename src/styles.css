@@ -31,7 +31,7 @@
 
 @theme inline {
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-serif: "IBM Plex Sans", system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -61,8 +61,6 @@
   --color-ring-offset-background: var(--background);
   --color-success: var(--success);
   --color-interaction: var(--interaction);
-  --color-cream: var(--cream);
-  --color-gold: var(--gold);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -80,29 +78,27 @@
 
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.995 0.004 85);
-  --foreground: oklch(0.21 0.05 26);
+  --background: oklch(0.985 0.004 250);
+  --foreground: oklch(0.20 0.045 255);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.05 26);
+  --card-foreground: oklch(0.20 0.045 255);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.05 26);
-  --primary: oklch(0.55 0.225 27);
-  --primary-foreground: oklch(0.99 0.005 85);
-  --secondary: oklch(0.96 0.03 90);
-  --secondary-foreground: oklch(0.25 0.04 40);
-  --muted: oklch(0.965 0.022 90);
-  --muted-foreground: oklch(0.47 0.03 55);
-  --accent: oklch(0.83 0.175 92);
-  --accent-foreground: oklch(0.27 0.05 70);
-  --destructive: oklch(0.577 0.245 27.325);
+  --popover-foreground: oklch(0.20 0.045 255);
+  --primary: oklch(0.42 0.14 255);
+  --primary-foreground: oklch(0.99 0.002 250);
+  --secondary: oklch(0.945 0.015 250);
+  --secondary-foreground: oklch(0.22 0.045 255);
+  --muted: oklch(0.955 0.008 250);
+  --muted-foreground: oklch(0.46 0.03 250);
+  --accent: oklch(0.92 0.035 250);
+  --accent-foreground: oklch(0.24 0.07 255);
+  --destructive: oklch(0.55 0.22 25);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.905 0.022 85);
-  --input: oklch(0.88 0.025 85);
-  --ring: oklch(0.55 0.225 27);
-  --success: oklch(0.43 0.1 150);
-  --interaction: oklch(0.97 0.02 90);
-  --cream: oklch(0.98 0.028 92);
-  --gold: oklch(0.82 0.165 92);
+  --border: oklch(0.90 0.012 250);
+  --input: oklch(0.89 0.015 250);
+  --ring: oklch(0.42 0.14 255);
+  --success: oklch(0.45 0.11 155);
+  --interaction: oklch(0.96 0.02 250);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -125,10 +121,8 @@
   --card-foreground: oklch(0.984 0.003 247.858);
   --popover: oklch(0.208 0.042 265.755);
   --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.62 0.2 27);
-  --primary-foreground: oklch(0.99 0.005 85);
-  --cream: oklch(0.25 0.03 85);
-  --gold: oklch(0.82 0.165 92);
+  --primary: oklch(0.929 0.013 255.508);
+  --primary-foreground: oklch(0.208 0.042 265.755);
   --secondary: oklch(0.279 0.041 260.031);
   --secondary-foreground: oklch(0.984 0.003 247.858);
   --muted: oklch(0.279 0.041 260.031);
@@ -158,8 +152,8 @@
 }
 
 @media print {
-  @page { size: A4; margin: 18mm; }
-  body:has(.life-event-workspace) { background: var(--card); color: var(--foreground); }
+  @page { size: A4; margin: 0; }
+  body:has(.life-event-workspace) { background: #fff; color: var(--foreground); }
   body:has(.life-event-workspace) .site-header,
   body:has(.life-event-workspace) .home-content,
   .life-event-workspace .workspace-controls,
@@ -167,7 +161,19 @@
   .life-event-workspace { max-width: none; padding: 0; margin: 0; }
   .life-event-workspace .form-previews { border: 0; padding: 0; margin: 0; }
   .life-event-workspace .form-previews > div:last-child { display: block; }
-  .prepared-form { border: 0; border-radius: 0; padding: 0; max-width: none; break-after: page; }
+  .prepared-form {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 14mm 16mm !important;
+    margin: 0 !important;
+    max-width: none !important;
+    break-after: page;
+  }
+  .prepared-form.obrazec-po-sheet {
+    padding: 9mm 13mm !important;
+    break-inside: avoid;
+  }
   .prepared-form:last-child { break-after: auto; }
   .prepared-form dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .prepared-form a { text-decoration: none; }

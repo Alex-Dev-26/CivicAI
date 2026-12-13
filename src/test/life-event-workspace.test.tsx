@@ -36,31 +36,42 @@ describe("Citizen workspace state", () => {
     expect(screen.getByRole("checkbox", { name: /Ги проверив/ })).not.toBeChecked();
   });
 
-  it("supports start picker opt-in VAT, sketch studio arrows, 2/5 indicator, borderless inputs, checkboxes, and split fill/clear pill", () => {
-    render(<QueryClientProvider client={new QueryClient()}><LifeEventWorkspace event={getLifeEvent("nov-biznis")} onClose={vi.fn()} /></QueryClientProvider>);
+  it("supports comparison table picker, opt-in VAT, labeled thumbnails, 2/6 indicator, shared token sync, and PDF export of all compiled documents", () => {
+    const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <LifeEventWorkspace event={getLifeEvent("nov-biznis")} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
 
-    // 1. Start Picker: VAT (ДДВ-01) is opt-in (off by default); agree to include ДДВ-01
+    // 1. Start Picker: comparison table + VAT (ДДВ-01) opt-in
     expect(screen.getByLabelText("Што претставува секој вид на бизнис?")).toBeDefined();
-    const vatYesBtn = screen.getByRole("button", { name: /Да — вклучи пријава за ДДВ/ });
+    expect(screen.getByRole("table", { name: "Правна форма" })).toBeDefined();
+    expect(screen.getByText("ПДОО")).toBeDefined();
+    const vatYesBtn = screen.getByRole("button", { name: /Да.*доброволна регистрација/i });
     expect(vatYesBtn).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(vatYesBtn);
     expect(vatYesBtn).toHaveAttribute("aria-pressed", "true");
 
-    // Compile documents and skip 1.1s interstitial
+    // Compile documents (ДООЕЛ + Храна + Да = 6) and skip interstitial
     fireEvent.click(screen.getByRole("button", { name: /Компајлирај потребни документи/ }));
     expect(screen.getByText(/Се компајлираат сите потребни документи/)).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /Отвори веднаш/ }));
 
-    // 2. Document 1 active in header sketches and bare "1/5" widget on the right
+    // 2. Document 1 active in header sketches with short labels and "1/6" indicator
     expect(
       screen.getByRole("button", { name: /Отвори документ 1: Образец ПО/ }),
     ).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("1/5")).toBeDefined();
+    expect(screen.getByText("Изјава осн.")).toBeDefined();
+    expect(screen.getByText("1/6")).toBeDefined();
+    expect(screen.getByText("Изјава од управител и документ за идентификација")).toBeDefined();
 
-    // 3. Borderless caret-only input with ellipsis truncation class & real clickable checkboxes
+    // 3. Shared data: entering founder name in Образец ПО syncs into Изјава за основање and defaults manager
+    const firstNameInput = screen.getByRole("textbox", { name: "Име на подносител" });
     const lastNameInput = screen.getByRole("textbox", { name: "Презиме на подносител" });
     expect(lastNameInput.className).toContain("truncate");
     expect(lastNameInput.className).toContain("border-0");
+    fireEvent.change(firstNameInput, { target: { value: "Петар" } });
     fireEvent.change(lastNameInput, { target: { value: "Стојановски" } });
     expect(lastNameInput).toHaveValue("Стојановски");
 
@@ -69,7 +80,7 @@ describe("Citizen workspace state", () => {
     fireEvent.click(agentCheckbox);
     expect(agentCheckbox).toHaveAttribute("aria-checked", "true");
 
-    // 4. Two-color split pill below document: blue "Пополни ... полиња ✨" and red "Избриши препораки"
+    // 4. Two-color split pill inside document
     const fillPillBtn = screen.getByRole("button", { name: /Пополни \d+ поли?ња? ✨/ });
     expect(fillPillBtn.className).toContain("bg-blue-600");
     const clearPillBtn = screen.getByRole("button", { name: "Избриши препораки" });
@@ -77,12 +88,24 @@ describe("Citizen workspace state", () => {
     fireEvent.click(clearPillBtn);
     expect(screen.queryByRole("button", { name: "Избриши препораки" })).toBeNull();
 
-    // 5. Clicking right (>) arrow previews Document 2, updates indicator to "2/5", and highlights Document 2 at top
+    // 5. Next arrow previews Document 2 (verbatim Text A Изјава за основање) with synced founder & manager
     fireEvent.click(screen.getByRole("button", { name: "Следен документ" }));
-    expect(screen.getByText("2/5")).toBeDefined();
+    expect(screen.getByText("2/6")).toBeDefined();
     expect(
-      screen.getByRole("button", { name: /Отвори документ 2: Одлука ЗТД/ }),
+      screen.getByRole("button", { name: /Отвори документ 2: Изјава за основање/ }),
     ).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("О Д Л У К А")).toBeDefined();
+    expect(screen.getByText("ЗА ОСНОВАЊЕ НА ДРУШТВО СО ОГРАНИЧЕНА ОДГОВОРНОСТ")).toBeDefined();
+    const founderFields = screen.getAllByRole("textbox", { name: "Име и презиме на основач" });
+    expect(founderFields[0]).toHaveValue("Петар Стојановски");
+    expect(founderFields[1]).toHaveValue("Петар Стојановски");
+    expect(screen.getByRole("textbox", { name: "Име и презиме на управител" })).toHaveValue("Петар Стојановски");
+
+    // 6. Export prints every compiled document
+    fireEvent.click(screen.getByRole("button", { name: /Експортирај/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Преземи ги сите документи (PDF)" }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    const printedSheets = container.querySelectorAll(".form-previews .prepared-form");
+    expect(printedSheets.length).toBe(6);
+    printSpy.mockRestore();
   });
 });

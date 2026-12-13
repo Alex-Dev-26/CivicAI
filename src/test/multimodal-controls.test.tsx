@@ -50,13 +50,21 @@ describe("MultimodalControls health gate", () => {
 });
 
 describe("TtsSpeakButton", () => {
-  it("requests speech for the answer text and plays the returned audio", async () => {
+  it("requests speech for the answer text, pauses on click, and resumes on next click", async () => {
     mocks.checkMultimodalHealth.mockResolvedValue({ status: "ok", mode: "mock", capabilities: ["tts"] });
     mocks.synthesizeSpeech.mockResolvedValue(new Blob(["audio"], { type: "audio/wav" }));
     const play = vi.fn().mockResolvedValue(undefined);
+    const pause = vi.fn();
+    let audioInstance: FakeAudio | null = null;
     class FakeAudio {
       play = play;
-      pause = vi.fn();
+      pause = pause;
+      currentTime = 0;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        audioInstance = this;
+      }
     }
     vi.stubGlobal("Audio", FakeAudio);
     Object.defineProperty(URL, "createObjectURL", {
@@ -74,6 +82,22 @@ describe("TtsSpeakButton", () => {
     await waitFor(() => {
       expect(play).toHaveBeenCalledTimes(1);
     });
+
+    // While playing, button switches to Pause; clicking pauses audio
+    const pauseBtn = await screen.findByRole("button", { name: "Паузирај читање" });
+    fireEvent.click(pauseBtn);
+    expect(pause).toHaveBeenCalledTimes(1);
+
+    // While paused, button switches to Resume; clicking resumes playback without re-fetching
+    const resumeBtn = screen.getByRole("button", { name: "Продолжи читање" });
+    fireEvent.click(resumeBtn);
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+    expect(mocks.synthesizeSpeech).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Паузирај читање" })).toBeVisible();
+
+    // When audio finishes naturally, button resets to initial speak icon
+    audioInstance!.onended?.();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Прочитај наглас" })).toBeVisible());
   });
 
   it("shows an error when TTS is unavailable", async () => {

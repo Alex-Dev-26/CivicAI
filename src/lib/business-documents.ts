@@ -1,19 +1,31 @@
 import { escapeHtml } from "@/lib/life-event-forms";
 import type { BusinessEntityType } from "@/lib/business-wizard";
 import type { BusinessSectorPresetId, CitizenProfileData } from "@/lib/citizen-profile";
+import {
+  LEGAL_TOKEN_MAP,
+  TEXT_A_IZJAVA_OSNOVANJE_DOOEL,
+  TEXT_B_IZJAVA_OSNOVAC_29_32,
+  TEXT_C_IZJAVA_UPRAVITEL_32_183,
+  TEXT_D_DOGOVOR_OSNOVANJE_DOO,
+  withBusinessDefaults,
+} from "@/lib/business-legal-texts";
 
 export type OfficialDocumentId =
   | "obrazec-po"
-  | "osnovacki-akt"
-  | "ujp-rdo"
+  | "izjava-osnovanje"
+  | "dogovor-osnovanje"
+  | "izjava-osnovac-29-32"
+  | "izjava-upravitel-32-183"
+  | "izjava-tp-29"
   | "ddv-01"
   | "ahv-hrana";
 
-export type OfficialDocumentTheme = "crm-crimson" | "legal-serif" | "ujp-charcoal" | "ujp-teal" | "ahv-emerald";
+export type OfficialDocumentTheme = "crm-crimson" | "legal-serif" | "ujp-teal" | "ahv-emerald";
 
 export type OfficialDocumentSpec = {
   id: OfficialDocumentId;
   codeBadge: string;
+  thumbnailLabel: string;
   shortTitle: string;
   officialTitle: string;
   institution: string;
@@ -34,41 +46,55 @@ export type BusinessCompilationConfig = {
 export const SECTOR_PRESETS: {
   id: BusinessSectorPresetId;
   label: string;
+  description: string;
   shortNoun: string;
   badge: string;
   includesFoodSafety: boolean;
 }[] = [
   {
     id: "bakery-food",
-    label: "Пекара / Храна",
+    label: "Храна и угостителство",
+    description: "пекара, маркет за храна, кафуле, ресторан",
     shortNoun: "пекара",
-    badge: "+ АХВ регистрација",
+    badge: "пекара, маркет за храна, кафуле, ресторан",
     includesFoodSafety: true,
   },
   {
-    id: "it-services",
-    label: "ИТ / Услуги",
-    shortNoun: "ИТ студио",
-    badge: "Стандарден пакет",
+    id: "retail-trade",
+    label: "Трговија",
+    description: "продажба на непрехранбени производи",
+    shortNoun: "продавница",
+    badge: "продажба на непрехранбени производи",
     includesFoodSafety: false,
   },
   {
-    id: "retail-trade",
-    label: "Трговија / Малопродажба",
-    shortNoun: "продавница",
-    badge: "Стандарден пакет",
+    id: "it-services",
+    label: "ИТ и услуги",
+    description: "софтвер, консалтинг и други услуги",
+    shortNoun: "ИТ студио",
+    badge: "софтвер, консалтинг и други услуги",
     includesFoodSafety: false,
   },
 ];
 
-export function getOfficialDocumentCatalog(entityType: BusinessEntityType): Record<OfficialDocumentId, OfficialDocumentSpec> {
-  const entityShort = entityType === "tp" ? "ТП" : entityType === "doo" ? "ДОО" : "ДООЕЛ";
-  const actTitle =
-    entityType === "tp"
-      ? "ИЗЈАВА ЗА УПИС И ЛИЧНА ОДГОВОРНОСТ НА ТРГОВЕЦ-ПОЕДИНЕЦ"
-      : entityType === "doo"
-        ? "ОДЛУКА ЗА УСВОЈУВАЊЕ НА ДОГОВОР ЗА ОСНОВАЊЕ И ИМЕНУВАЊЕ НА УПРАВИТЕЛ"
-        : "ОДЛУКА ЗА УСВОЈУВАЊЕ НА ИЗЈАВА ЗА ОСНОВАЊЕ И ИМЕНУВАЊЕ НА УПРАВИТЕЛ";
+export function formatEntitySuffix(entityType: BusinessEntityType): string {
+  if (entityType === "tp") return "ТП";
+  if (entityType === "doo") return "ДОО";
+  if (entityType === "pdoo") return "ПДОО";
+  return "ДООЕЛ";
+}
+
+export function formatEntityFullName(entityType: BusinessEntityType): string {
+  if (entityType === "tp") return "Трговец поединец";
+  if (entityType === "doo") return "Друштво со ограничена одговорност";
+  if (entityType === "pdoo") return "Поедноставено друштво со ограничена одговорност";
+  return "Друштво со ограничена одговорност основано од едно лице";
+}
+
+export function getOfficialDocumentCatalog(
+  entityType: BusinessEntityType,
+): Record<OfficialDocumentId, OfficialDocumentSpec> {
+  const entityShort = formatEntitySuffix(entityType);
 
   const poFields: (keyof CitizenProfileData)[] = [
     "lastName",
@@ -85,20 +111,20 @@ export function getOfficialDocumentCatalog(entityType: BusinessEntityType): Reco
     "companyCity",
     "companyStreet",
     "companyHouseNumber",
-    "foundingCapital",
-    "capitalCurrency",
+    ...(entityType === "tp" ? [] : (["foundingCapital", "capitalCurrency"] as (keyof CitizenProfileData)[])),
     "occupation",
     "nkdCode",
     "activity",
     "bankName",
     "email",
-    ...(entityType === "doo" ? (["coFounders", "coFounderEmbg", "coFounderShare"] as (keyof CitizenProfileData)[]) : []),
+    ...(entityType === "doo" ? (["coFounderName", "coFounderEmbg"] as (keyof CitizenProfileData)[]) : []),
   ];
 
   return {
     "obrazec-po": {
       id: "obrazec-po",
       codeBadge: "Образец ПО",
+      thumbnailLabel: "Образец ПО",
       shortTitle: `Пријава за основање (${entityShort})`,
       officialTitle:
         "ПРИЈАВА ЗА УПИС НА ОСНОВАЊЕ НА СУБЈЕКТ ВО ТРГОВСКИОТ РЕГИСТАР И РЕГИСТАРОТ НА ДРУГИ ПРАВНИ ЛИЦА",
@@ -110,71 +136,161 @@ export function getOfficialDocumentCatalog(entityType: BusinessEntityType): Reco
         "https://uslugi.gov.mk/service/osnovanje-na-drushtvo-so-ogranichena-odgovornost-od-edno-lice-dooel-5026",
       fields: poFields,
     },
-    "osnovacki-akt": {
-      id: "osnovacki-akt",
-      codeBadge: entityType === "doo" ? "Договор / Одлука" : "Одлука ЗТД",
-      shortTitle: entityType === "tp" ? "Изјава за основање ТП" : "Одлука и Изјава за основање",
-      officialTitle: actTitle,
+    "izjava-osnovanje": {
+      id: "izjava-osnovanje",
+      codeBadge: "Изјава за основање",
+      thumbnailLabel: "Изјава осн.",
+      shortTitle: `Изјава за основање (${entityShort})`,
+      officialTitle:
+        entityType === "pdoo"
+          ? "ИЗЈАВА ЗА ОСНОВАЊЕ НА ПОЕДНОСТАВЕНО ДРУШТВО СО ОГРАНИЧЕНА ОДГОВОРНОСТ (ПДОО)"
+          : "ИЗЈАВА ЗА ОСНОВАЊЕ НА ДРУШТВО СО ОГРАНИЧЕНА ОДГОВОРНОСТ",
       institution: "Основачки акт — Закон за трговските друштва",
-      institutionShort: "ЗТД АКТ",
+      institutionShort: "ЗТД",
       legalBasis:
-        entityType === "tp"
-          ? "Член 12–19 од Законот за трговските друштва"
-          : "Член 170 став 3 и член 183 од Законот за трговските друштва",
+        entityType === "pdoo"
+          ? "Закон за трговските друштва"
+          : "Закон за трговските друштва, член 170 став 3",
       theme: "legal-serif",
       sourceUrl: "https://www.crm.com.mk/mk/uslugi/izvrsham-upis-ili-zavrsham-obvrska/osnovaj-nov-subjekt",
       fields: [
         "fullName",
+        "citizenship",
         "embg",
+        "idCardNumber",
         "address",
-        "city",
         "companyName",
+        "shortName",
         "companyAddress",
-        "companyMunicipality",
-        "foundingCapital",
-        "capitalCurrency",
         "activity",
-        ...(entityType === "doo" ? (["coFounders"] as (keyof CitizenProfileData)[]) : []),
+        "managerName",
+        "managerCitizenship",
+        "managerEmbg",
+        "managerIdCard",
+        "managerAddress",
+        "companyCity",
       ],
     },
-    "ujp-rdo": {
-      id: "ujp-rdo",
-      codeBadge: "УЈП-РДО",
-      shortTitle: "Регистрација на даночен обврзник",
-      officialTitle: "ПРИЈАВА ЗА РЕГИСТРАЦИЈА НА ДАНОЧЕН ОБВРЗНИК",
-      institution: "УЈП — Управа за јавни приходи (Министерство за финансии)",
-      institutionShort: "УЈП",
-      legalBasis: "Закон за даночна постапка · Доделување и потврда на ЕДБ",
-      theme: "ujp-charcoal",
+    "dogovor-osnovanje": {
+      id: "dogovor-osnovanje",
+      codeBadge: "Договор за основање",
+      thumbnailLabel: "Договор ДОО",
+      shortTitle: "Договор за основање на ДОО",
+      officialTitle: "ДОГОВОР ЗА ОСНОВАЊЕ НА ДРУШТВО СО ОГРАНИЧЕНА ОДГОВОРНОСТ (ДОО)",
+      institution: "Основачки акт — Закон за трговските друштва",
+      institutionShort: "ЗТД",
+      legalBasis: "Закон за трговските друштва",
+      theme: "legal-serif",
       sourceUrl:
-        "https://www.crm.com.mk/mk/uslugi/izvrsham-upis-ili-zavrsham-obvrska/osnovaj-nov-subjekt/samostojna-registratsija-na-subjekt",
+        "https://uslugi.gov.mk/service/Основање-на-Друштво-со-ограничена-одговорност-ДОО-5304",
       fields: [
         "companyName",
         "shortName",
-        "citizenship",
+        "companyNameLatin",
         "companyStreet",
         "companyHouseNumber",
-        "postalCode",
-        "companyCity",
-        "companyMunicipality",
-        "phone",
-        "email",
-        "activity",
-        "bankAccount",
-        "bankName",
         "fullName",
+        "street",
+        "houseNumber",
         "embg",
-        "accountantName",
+        "coFounderName",
+        "coFounderStreet",
+        "coFounderHouseNumber",
+        "coFounderEmbg",
+        "activity",
+        "managerName",
+        "managerStreet",
+        "managerHouseNumber",
+        "managerEmbg",
+        "managerOccupation",
+        "manager2Name",
+        "manager2Street",
+        "manager2HouseNumber",
+        "manager2Embg",
+        "manager2Occupation",
       ],
+    },
+    "izjava-osnovac-29-32": {
+      id: "izjava-osnovac-29-32",
+      codeBadge: "Изјава чл. 29 и 32",
+      thumbnailLabel: "Чл. 29 и 32",
+      shortTitle: "Изјава на основач по чл. 29 и 32 од ЗТД",
+      officialTitle: "ИЗЈАВА НА ОСНОВАЧ ПО ЧЛЕН 29 И 32 ОД ЗАКОНОТ ЗА ТРГОВСКИТЕ ДРУШТВА",
+      institution: "Законска изјава — Закон за трговските друштва",
+      institutionShort: "ЗТД",
+      legalBasis: "Закон за трговските друштва, член 29 и член 32",
+      theme: "legal-serif",
+      sourceUrl: "https://www.crm.com.mk/mk/uslugi/izvrsham-upis-ili-zavrsham-obvrska/osnovaj-nov-subjekt",
+      fields: [
+        "companyName",
+        "companyCity",
+        "fullName",
+        "citizenship",
+        "embg",
+        "idCardNumber",
+        "address",
+        ...(entityType === "doo"
+          ? ([
+              "coFounderName",
+              "coFounderCitizenship",
+              "coFounderEmbg",
+              "coFounderIdCard",
+              "coFounderAddress",
+            ] as (keyof CitizenProfileData)[])
+          : []),
+      ],
+    },
+    "izjava-upravitel-32-183": {
+      id: "izjava-upravitel-32-183",
+      codeBadge: "Изјава чл. 32 и 183",
+      thumbnailLabel: "Чл. 32 и 183",
+      shortTitle: "Изјава на управител по чл. 32 и 183 од ЗТД",
+      officialTitle: "ИЗЈАВА НА УПРАВИТЕЛ ПО ЧЛЕН 32 И 183 ОД ЗАКОНОТ ЗА ТРГОВСКИТЕ ДРУШТВА",
+      institution: "Законска изјава — Закон за трговските друштва",
+      institutionShort: "ЗТД",
+      legalBasis: "Закон за трговските друштва, член 32 и член 183",
+      theme: "legal-serif",
+      sourceUrl: "https://www.crm.com.mk/mk/uslugi/izvrsham-upis-ili-zavrsham-obvrska/osnovaj-nov-subjekt",
+      fields: [
+        "managerName",
+        "managerCitizenship",
+        "managerEmbg",
+        "managerIdCard",
+        "managerAddress",
+        "companyName",
+        ...(entityType === "doo"
+          ? ([
+              "manager2Name",
+              "manager2Citizenship",
+              "manager2Embg",
+              "manager2IdCard",
+              "manager2Address",
+            ] as (keyof CitizenProfileData)[])
+          : []),
+      ],
+    },
+    "izjava-tp-29": {
+      id: "izjava-tp-29",
+      codeBadge: "Изјава чл. 29",
+      thumbnailLabel: "Изјава чл. 29",
+      shortTitle: "Изјава по чл. 29 од ЗТД (ТП)",
+      officialTitle: "ИЗЈАВА ПО ЧЛЕН 29 ОД ЗАКОНОТ ЗА ТРГОВСКИТЕ ДРУШТВА (ТРГОВЕЦ-ПОЕДИНЕЦ)",
+      institution: "Законска изјава — Закон за трговските друштва",
+      institutionShort: "ЗТД",
+      legalBasis: "Закон за трговските друштва, член 29",
+      theme: "legal-serif",
+      sourceUrl: "https://uslugi.gov.mk/lifeevent/zapochnuvanje-biznis-111",
+      fields: ["fullName", "embg", "idCardNumber", "address", "companyName", "companyCity"],
     },
     "ddv-01": {
       id: "ddv-01",
       codeBadge: "ДДВ-01",
+      thumbnailLabel: "ДДВ-01",
       shortTitle: "Пријава за ДДВ регистрација",
       officialTitle: "ПРИЈАВА ЗА РЕГИСТРАЦИЈА ЗА ДАНОКОТ НА ДОДАДЕНА ВРЕДНОСТ",
       institution: "УЈП — Управа за јавни приходи",
       institutionShort: "УЈП ДДВ",
-      legalBasis: "Сл. весник на РСМ бр. 279/19 · Праг 2.000.000 ден. / Доброволна пријава (etax.ujp.gov.mk)",
+      legalBasis: "Закон за данокот на додадена вредност",
       theme: "ujp-teal",
       sourceUrl:
         "https://uslugi.gov.mk/service/registraciјa-za-celi-na-danokot-na-dodadena-vrednost-1661",
@@ -195,12 +311,12 @@ export function getOfficialDocumentCatalog(entityType: BusinessEntityType): Reco
     "ahv-hrana": {
       id: "ahv-hrana",
       codeBadge: "ОБ 8.5-4.2-46в03",
+      thumbnailLabel: "АХВ 46в03",
       shortTitle: "Регистрација на објект со храна",
       officialTitle: "БАРАЊЕ ЗА РЕГИСТРАЦИЈА НА ОБЈЕКТ И ОПЕРАТОР СО ХРАНА",
       institution: "АХВ — Агенција за храна и ветеринарство на РСМ",
       institutionShort: "АХВ",
-      legalBasis:
-        "Член 45 (НАССР), Член 48 и 49 (регистрација на оператор) и Член 83 од Законот за безбедност на храната (Сл. весник бр. 123/15)",
+      legalBasis: "Закон за безбедност на храната, член 48 став 2 и член 49",
       theme: "ahv-emerald",
       sourceUrl: "https://fva.gov.mk",
       fields: [
@@ -226,11 +342,23 @@ export function compileRequiredBusinessDocuments(
   config: BusinessCompilationConfig,
 ): OfficialDocumentSpec[] {
   const catalog = getOfficialDocumentCatalog(config.entityType);
-  const docs: OfficialDocumentSpec[] = [
-    catalog["obrazec-po"],
-    catalog["osnovacki-akt"],
-    catalog["ujp-rdo"],
-  ];
+  const docs: OfficialDocumentSpec[] = [catalog["obrazec-po"]];
+
+  if (config.entityType === "dooel" || config.entityType === "pdoo") {
+    docs.push(
+      catalog["izjava-osnovanje"],
+      catalog["izjava-osnovac-29-32"],
+      catalog["izjava-upravitel-32-183"],
+    );
+  } else if (config.entityType === "doo") {
+    docs.push(
+      catalog["dogovor-osnovanje"],
+      catalog["izjava-osnovac-29-32"],
+      catalog["izjava-upravitel-32-183"],
+    );
+  } else if (config.entityType === "tp") {
+    docs.push(catalog["izjava-tp-29"]);
+  }
 
   if (config.includeVat) {
     docs.push(catalog["ddv-01"]);
@@ -253,14 +381,17 @@ export function getDocumentCompletionStats(
   ghostPreviewCount: number;
   previewableKeys: (keyof CitizenProfileData)[];
 } {
+  const effectiveValues = withBusinessDefaults(values);
+  const effectivePreview = withBusinessDefaults(previewSource);
+
   let filledCount = 0;
   const previewableKeys: (keyof CitizenProfileData)[] = [];
 
   for (const key of doc.fields) {
-    const committed = (values[key] ?? "").trim();
+    const committed = (effectiveValues[key] ?? "").trim();
     if (committed.length > 0) {
       filledCount += 1;
-    } else if ((previewSource[key] ?? "").trim().length > 0) {
+    } else if ((effectivePreview[key] ?? "").trim().length > 0) {
       previewableKeys.push(key);
     }
   }
@@ -280,6 +411,7 @@ export function getDefaultDocumentCheckboxes(entityType: BusinessEntityType): Re
     "po-type-tp": entityType === "tp",
     "po-type-dooel": entityType === "dooel",
     "po-type-doo": entityType === "doo",
+    "po-type-pdoo": entityType === "pdoo",
     "po-type-ad": false,
     "po-type-jtd": false,
     "po-type-kd": false,
@@ -292,20 +424,10 @@ export function getDefaultDocumentCheckboxes(entityType: BusinessEntityType): Re
     "po-att-zp": true,
     "po-att-art29": true,
     "po-att-id": true,
-    "rdo-first-reg": true,
-    "rdo-change": false,
     "ddv-voluntary": true,
     "ddv-mandatory": false,
     "ddv-econsent": true,
-    "pp-addr": true,
-    "pp-act": true,
-    "pp-mgr": false,
-    "pp-cap": false,
   };
-}
-
-export function formatEntitySuffix(entityType: BusinessEntityType): string {
-  return entityType === "tp" ? "ТП" : entityType === "doo" ? "ДОО" : "ДООЕЛ";
 }
 
 function renderEmbgCellsHtml(embgRaw: string): string {
@@ -318,20 +440,60 @@ function renderEmbgCellsHtml(embgRaw: string): string {
   return `<span class="embg-strip">${cells.join("")}</span>`;
 }
 
+function renderLegalTemplateHtml(
+  template: string,
+  values: Partial<CitizenProfileData>,
+  useSecondaryPerson = false,
+): string {
+  const e = escapeHtml;
+  const replaced = template.replace(/\{([a-z0-9_]+)\}/g, (_match, tokenName: string) => {
+    const meta = LEGAL_TOKEN_MAP[tokenName];
+    if (!meta) return `<strong>${e(tokenName)}</strong>`;
+    const key = useSecondaryPerson && meta.secondaryFieldKey ? meta.secondaryFieldKey : meta.fieldKey;
+    const raw = (values[key] ?? "").trim();
+    return raw
+      ? `<span class="token-val">${e(raw)}</span>`
+      : `<span class="empty-line">${e(meta.placeholder)}</span>`;
+  });
+
+  return replaced
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return "";
+      if (
+        trimmed === "ИЗЈАВА" ||
+        trimmed === "ДОГОВОР ЗА ОСНОВАЊЕ" ||
+        trimmed === "на" ||
+        trimmed.startsWith("ЗА ОСНОВАЊЕ НА ") ||
+        /^Член\s+\d+$/.test(trimmed) ||
+        /^(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII|XIII|Х|ХI)\s+[А-ЯЃЌЅЉЊЏЈ\s]+$/.test(trimmed) ||
+        trimmed === "Управител на Друштвото"
+      ) {
+        return `<p class="legal-heading">${trimmed}</p>`;
+      }
+      return `<p class="legal-line">${trimmed}</p>`;
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
 /**
  * Generates a standalone, XSS-escaped, print-ready A4 HTML+CSS bundle
- * reproducing the authentic visual appearance of every compiled Macedonian official form.
+ * reproducing every compiled Macedonian business registration document.
  * Zero scripts, zero remote calls, zero external assets.
  */
 export function buildOfficialDocumentsHtml(
   docs: OfficialDocumentSpec[],
-  values: Partial<CitizenProfileData>,
+  rawValues: Partial<CitizenProfileData>,
   config: BusinessCompilationConfig,
   now = new Date(),
 ): string {
   const e = escapeHtml;
   const entityLabel = formatEntitySuffix(config.entityType);
   const dateStr = `${String(now.getDate()).padStart(2, "0")}.${String(now.getMonth() + 1).padStart(2, "0")}.${now.getFullYear()}`;
+  const values = withBusinessDefaults(rawValues, { includeBuiltInDefaults: true, dateStr });
+
   const val = (key: keyof CitizenProfileData, fallback = "________________") => {
     const raw = (values[key] ?? "").trim();
     return raw ? e(raw) : `<span class="empty-line">${e(fallback)}</span>`;
@@ -348,10 +510,10 @@ export function buildOfficialDocumentsHtml(
   };
 
   const pagesHtml = docs
-    .map((doc) => {
+    .flatMap((doc) => {
       if (doc.id === "obrazec-po") {
-        return `<article class="sheet crm-sheet">
-  <div class="draft-banner">CivicAI · Интерактивен подготвителен образец — проверете ги податоците пред поднесување во ЦРРСМ</div>
+        return [
+          `<article class="sheet crm-sheet">
   <header class="crm-header">
     <div class="crm-brand">
       <div class="crm-diamond"><span>ЦР</span></div>
@@ -382,6 +544,7 @@ export function buildOfficialDocumentsHtml(
       <span>${config.entityType === "tp" ? "☑" : "☐"} Трговец-поединец (ТП)</span>
       <span>${config.entityType === "dooel" ? "☑" : "☐"} ДООЕЛ</span>
       <span>${config.entityType === "doo" ? "☑" : "☐"} ДОО</span>
+      <span>${config.entityType === "pdoo" ? "☑" : "☐"} ПДОО</span>
       <span>☐ Акционерско друштво (АД)</span>
       <span>☐ Подружница</span>
     </div>
@@ -396,16 +559,16 @@ export function buildOfficialDocumentsHtml(
     <div class="grid-3" style="margin-top:6px">
       <div><label>Општина и место</label><div class="cell-val">${val("companyMunicipality", "____")}, ${val("companyCity", "____")}</div></div>
       <div><label>Улица и број</label><div class="cell-val">${val("companyStreet", "________")} бр. ${val("companyHouseNumber", "__")}</div></div>
-      <div><label>7. Основна главнина</label><div class="cell-val">${config.entityType === "tp" ? "Не е применливо (ТП)" : `${val("foundingCapital", "5.000")} ${val("capitalCurrency", "EUR")}`}</div></div>
+      <div><label>7. Основна главнина</label><div class="cell-val">${config.entityType === "tp" ? "Не е применливо (ТП)" : `${val("foundingCapital", "5.000")} ${val("capitalCurrency", "евра")}`}</div></div>
     </div>
   </section>
   <section class="crm-box">
     <div class="crm-sec-title">8. Основач(и) и 9.1 Орган на управување / Управител</div>
     <div class="grid-2">
-      <div><label>Основач / Управител</label><div class="cell-val">${val("firstName", "")} ${val("lastName", "")} (${val("occupation", "Управител")})</div></div>
+      <div><label>Основач / Управител</label><div class="cell-val">${val("managerName")} (${val("managerOccupation", "Управител")})</div></div>
       <div><label>Овластување во правниот промет</label><div class="cell-val">☑ Неограничено овластување</div></div>
     </div>
-    ${config.entityType === "doo" ? `<div style="margin-top:6px"><label>Втор содружник и удел (ДОО)</label><div class="cell-val">${val("coFounders")} · ЕМБГ: ${val("coFounderEmbg")}</div></div>` : ""}
+    ${config.entityType === "doo" ? `<div style="margin-top:6px"><label>Втор содружник (ДОО)</label><div class="cell-val">${val("coFounderName")} · ЕМБГ: ${val("coFounderEmbg")}</div></div>` : ""}
   </section>
   <section class="crm-box">
     <div class="crm-sec-title">10 / 15. Претежна дејност (НКД), 16. Банка и 17. Контакт</div>
@@ -418,82 +581,81 @@ export function buildOfficialDocumentsHtml(
       <div><label>17. Е-пошта за контакт</label><div class="cell-val">${val("email")}</div></div>
     </div>
   </section>
+  <section class="crm-box">
+    <div class="crm-sec-title">Прилози кон пријавата</div>
+    <div class="checks-row">
+      <span>☑ Акт за основање (Изјава / Договор)</span>
+      <span>☑ Заверен потпис (ЗП образец)</span>
+      <span>☑ Изјава по член 29 и член 32 од ЗТД</span>
+      <span>☑ Изјава од управител и документ за идентификација</span>
+    </div>
+  </section>
   <footer class="sig-footer">
-    <div>Место и датум: <strong>${val("companyCity", "Скопје")}, ${e(dateStr)} год.</strong></div>
+    <div>Место и датум: <strong>${val("companyCity", "Скопје")}, ${e(values.docDate ?? dateStr)} год.</strong></div>
     <div>Потпис на подносител: ________________________</div>
   </footer>
-</article>`;
+</article>`,
+        ];
       }
 
-      if (doc.id === "osnovacki-akt") {
-        return `<article class="sheet serif-sheet">
-  <div class="draft-banner">CivicAI · Нацрт основачки акт — се заверува / потпишува електронски согласно ЗТД</div>
-  <p class="legal-preamble">Врз основа на ${e(doc.legalBasis)}, основачот <strong>${val("fullName")}</strong> со ЕМБГ <strong>${val("embg")}</strong> и адреса на живеење <strong>${val("address")}, ${val("city", "Скопје")}</strong>${config.entityType === "doo" ? `, заедно со содружникот <strong>${val("coFounders")}</strong>` : ""}, на ден <strong>${e(dateStr)}</strong> година ја донесе следната:</p>
-  <h1 class="decision-heading">О Д Л У К А</h1>
-  <h2 class="decision-sub">${e(doc.officialTitle)}</h2>
-  <div class="article-block">
-    <div class="article-num">Член 1</div>
-    <p>Со оваа Одлука се усвојува ${config.entityType === "doo" ? "Договорот за основање" : "Изјавата за основање"} на деловниот субјект ${fullFirmTitle()}, со седиште на адреса <strong>${val("companyAddress")}, Општина ${val("companyMunicipality")}</strong> и претежна дејност: <strong>${val("activity")}</strong>${config.entityType === "tp" ? "." : `, со основна главнина во износ од <strong>${val("foundingCapital", "5.000")} ${val("capitalCurrency", "EUR")}</strong>.`}</p>
-  </div>
-  <div class="article-block">
-    <div class="article-num">Член 2</div>
-    <p>За управител / овластено лице за застапување на субјектот се именува <strong>${val("fullName")}</strong>, ЕМБГ <strong>${val("embg")}</strong>, со место на живеење на <strong>${val("address")}</strong>, со неограничени овластувања во внатрешниот и надворешниот правен промет.</p>
-  </div>
-  <div class="article-block">
-    <div class="article-num">Член 3</div>
-    <p>Оваа Одлука влегува во сила со денот на нејзиното донесување и служи како прилог за упис во Единствениот трговски регистар при Централниот регистар на Република Северна Македонија.</p>
-  </div>
-  <div class="article-block">
-    <div class="article-num spaced">О б р а з л о ж е н и е</div>
-    <p>Согласно одредбите на Законот за трговските друштва, основачот ги утврди условите за основање, деловното име, седиштето, дејноста и застапувањето на субјектот, поради што беше одлучено како во диспозитивот на оваа Одлука.</p>
-  </div>
-  <footer class="sig-footer">
-    <div>Во ${val("city", "Скопје")}, ${e(dateStr)} година</div>
-    <div style="text-align:right">Основач / Претседавач:<br><br>___________________________<br><strong>${val("fullName")}</strong></div>
-  </footer>
-</article>`;
+      if (doc.id === "izjava-osnovanje") {
+        const pdooNotice =
+          config.entityType === "pdoo"
+            ? `<div class="draft-banner">Забелешка за ПДОО: Официјалниот текст за ПДОО не е доставен — прикажан е текстот на Изјава за основање (за 1 основач) како привремен образец. Доколку ПДОО го основаат 2 или 3 физички лица, потребен е Договор за основање.</div>`
+            : "";
+        return [
+          `<article class="sheet serif-sheet">${pdooNotice}${renderLegalTemplateHtml(TEXT_A_IZJAVA_OSNOVANJE_DOOEL, values)}</article>`,
+        ];
       }
 
-      if (doc.id === "ujp-rdo") {
-        return `<article class="sheet ujp-charcoal-sheet">
-  <div class="draft-banner">CivicAI · Интерактивен подготвителен образец УЈП-РДО — проверете статус од едношалтерскиот упис</div>
-  <header class="rdo-header">
-    <div>
-      <div class="rdo-pill">УЈП-РДО</div>
-      <div class="rdo-ministry">Република Северна Македонија · Министерство за финансии</div>
-      <div class="rdo-agency">УПРАВА ЗА ЈАВНИ ПРИХОДИ</div>
-      <h1 class="rdo-title">${e(doc.officialTitle)}</h1>
-    </div>
-    <div class="stamp-box">Датум и број на прием<br><small>(пополнува УЈП)</small></div>
-  </header>
-  <table class="rdo-table">
-    <tr><td class="rdo-lbl">1.1 Цел на поднесување</td><td>☑ Прва регистрација &nbsp;&nbsp; ☐ Промена на податоци</td></tr>
-    <tr><td class="rdo-lbl">2.1 ЕДБ / ЕМБГ</td><td>${val("taxNumberEdb", "Се доделува интегрирано")} / ЕМБГ: ${val("embg")}</td></tr>
-    <tr><td class="rdo-lbl">2.2 Полн назив / Име</td><td>${fullFirmTitle()}</td></tr>
-    <tr><td class="rdo-lbl">2.3 Скратен назив</td><td>${val("shortName")} ${e(entityLabel)}</td></tr>
-    <tr><td class="rdo-lbl">2.4 Државјанство</td><td>${val("citizenship", "РС Македонија")}</td></tr>
-    <tr><td class="rdo-lbl">2.7 Адреса на седиште</td><td>${val("companyStreet")} бр. ${val("companyHouseNumber")}, ${val("postalCode", "1000")} ${val("companyCity")}, Општина ${val("companyMunicipality")} · Тел: ${val("phone")}</td></tr>
-    <tr><td class="rdo-lbl">2.8 Електронска пошта</td><td>${val("email")}</td></tr>
-    <tr><td class="rdo-lbl">3.1–3.5 Дејност и форма</td><td>Регистар: ЦРРСМ · Правна форма: <strong>${e(entityLabel)}</strong> · Претежна дејност: ${val("activity")}</td></tr>
-    <tr><td class="rdo-lbl">4.1–4.2 Банка и сметка</td><td>${val("bankName")} · Сметка: ${val("bankAccount", "По отворање на трансакциска сметка")}</td></tr>
-    <tr><td class="rdo-lbl">5.1 Директор / Основач</td><td>${val("fullName")} (ЕМБГ: ${val("embg")})</td></tr>
-    <tr><td class="rdo-lbl">5.3 Сметководител</td><td>${val("accountantName", "Ќе се пријави дополнително")}</td></tr>
-  </table>
+      if (doc.id === "dogovor-osnovanje") {
+        return [
+          `<article class="sheet serif-sheet">${renderLegalTemplateHtml(TEXT_D_DOGOVOR_OSNOVANJE_DOO, values)}</article>`,
+        ];
+      }
+
+      if (doc.id === "izjava-osnovac-29-32") {
+        const page1 = `<article class="sheet serif-sheet">${renderLegalTemplateHtml(TEXT_B_IZJAVA_OSNOVAC_29_32, values, false)}</article>`;
+        if (config.entityType === "doo") {
+          const page2 = `<article class="sheet serif-sheet">${renderLegalTemplateHtml(TEXT_B_IZJAVA_OSNOVAC_29_32, values, true)}</article>`;
+          return [page1, page2];
+        }
+        return [page1];
+      }
+
+      if (doc.id === "izjava-upravitel-32-183") {
+        const page1 = `<article class="sheet serif-sheet">${renderLegalTemplateHtml(TEXT_C_IZJAVA_UPRAVITEL_32_183, values, false)}</article>`;
+        if (config.entityType === "doo") {
+          const page2 = `<article class="sheet serif-sheet">${renderLegalTemplateHtml(TEXT_C_IZJAVA_UPRAVITEL_32_183, values, true)}</article>`;
+          return [page1, page2];
+        }
+        return [page1];
+      }
+
+      if (doc.id === "izjava-tp-29") {
+        return [
+          `<article class="sheet serif-sheet">
+  <div class="draft-banner">Официјалниот текст за Изјава по член 29 од ЗТД за Трговец-поединец (ТП) не е доставен — прикажани се задолжителните рубрики како привремен образец.</div>
+  <p class="legal-heading">ИЗЈАВА ПО ЧЛЕН 29 ОД ЗАКОНОТ ЗА ТРГОВСКИТЕ ДРУШТВА</p>
+  <p class="legal-line"><strong>1. Податоци за трговецот-поединец:</strong> ${val("fullName")}, ЕМБГ ${val("embg")}, л.к. бр. ${val("idCardNumber")}, адреса ${val("address")}.</p>
+  <p class="legal-line"><strong>2. Фирма и седиште:</strong> ${fullFirmTitle()}, ${val("companyCity", "Скопје")}.</p>
+  <p class="legal-line"><strong>3. Изјава по член 29 од ЗТД:</strong> [Место за официјалниот текст на изјавата за непостоење законски ограничувања за упис на ТП].</p>
   <footer class="sig-footer">
-    <div>Датум на поднесување: <strong>${e(dateStr)}</strong></div>
-    <div>М.П. &nbsp;&nbsp;&nbsp; Потпис на овластено лице: ________________________</div>
+    <div>${val("companyCity", "Скопје")}, ${e(values.docDate ?? dateStr)}</div>
+    <div>Трговец-поединец: ________________________ (${val("fullName")})</div>
   </footer>
-</article>`;
+</article>`,
+        ];
       }
 
       if (doc.id === "ddv-01") {
-        return `<article class="sheet ujp-teal-sheet">
-  <div class="draft-banner">CivicAI · Интерактивен подготвителен образец ДДВ-01 (е-Даноци: etax.ujp.gov.mk)</div>
+        return [
+          `<article class="sheet ujp-teal-sheet">
   <header class="ddv-header">
     <div>
       <div class="ddv-agency">УПРАВА ЗА ЈАВНИ ПРИХОДИ · РСМ</div>
       <h1 class="ddv-title">${e(doc.officialTitle)}</h1>
-      <div class="ddv-sub">Службен весник на РСМ бр. 279/19</div>
+      <div class="ddv-sub">Закон за данокот на додадена вредност</div>
     </div>
     <div>
       <div class="ddv-badge">ДДВ-01</div>
@@ -502,7 +664,7 @@ export function buildOfficialDocumentsHtml(
   </header>
   <div class="teal-section">ПОДАТОЦИ ЗА ДАНОЧНИОТ ОБВРЗНИК</div>
   <table class="ddv-table">
-    <tr><th>Назив на даночен обврзник</th><td>${fullFirmTitle()}</td></tr>
+    <tr><th>Назив на даночен обврзник (${e(entityLabel)})</th><td>${fullFirmTitle()}</td></tr>
     <tr><th>Седиште / Адреса</th><td>${val("companyAddress")}</td></tr>
     <tr><th>Телефон и е-пошта</th><td>${val("phone")} · ${val("email")}</td></tr>
   </table>
@@ -520,43 +682,43 @@ export function buildOfficialDocumentsHtml(
   </table>
   <div class="ddv-box" style="margin-top:8px">☑ Согласен сум решенијата и актите од УЈП да се доставуваат електронски преку системот е-Даноци.</div>
   <footer class="sig-footer">
-    <div>Датум: <strong>${e(dateStr)}</strong></div>
+    <div>Датум: <strong>${e(values.docDate ?? dateStr)}</strong></div>
     <div>Потписник: <strong>${val("fullName")}</strong> &nbsp; ______________________</div>
   </footer>
-</article>`;
+</article>`,
+        ];
       }
 
       if (doc.id === "ahv-hrana") {
-        return `<article class="sheet ahv-sheet">
-  <div class="draft-banner">CivicAI · Секторски образец за храна / пекара — Закон за безбедност на храната (Член 45, 48, 49 и 83)</div>
+        return [
+          `<article class="sheet ahv-sheet">
   <header class="ahv-header">
     <div>
       <div class="ahv-to">ДО: АГЕНЦИЈА ЗА ХРАНА И ВЕТЕРИНАРСТВО НА РСМ</div>
       <div class="ahv-pe">Подрачна единица: <strong>${val("companyMunicipality", "Скопје")}</strong></div>
     </div>
-    <div class="ahv-code">ОБ 8.5-4.2-46в03 (1/2)</div>
+    <div class="ahv-code">ОБ 8.5-4.2-46в03</div>
   </header>
   <h1 class="ahv-title">Б А Р А Њ Е<br><span>за регистрација на објект и оператор со храна</span></h1>
   <table class="ahv-table">
     <tr><td class="num">1.</td><th>Назив на операторот со храна</th><td>${fullFirmTitle()}</td></tr>
     <tr><td class="num">2.</td><th>Адреса на седиштето</th><td>${val("companyAddress")}</td></tr>
-    <tr><td class="num">3.</td><th>Матичен број (ЕМБС) и ЕДБ</th><td>По решение од ЦРРСМ / УЈП при основање</td></tr>
+    <tr><td class="num">3.</td><th>Матичен број (ЕМБС) и ЕДБ</th><td>По решение од ЦРРСМ при основање</td></tr>
     <tr><td class="num">4.</td><th>Овластено лице за застапување</th><td>${val("fullName")} · ЕМБГ: ${val("embg")} · Адреса: ${val("address")}</td></tr>
-    <tr><td class="num">5.</td><th>Одговорно лице во објектот</th><td>${val("fullName")} · Тел: ${val("phone")} · Е-пошта: ${val("email")}</td></tr>
+    <tr><td class="num">5.</td><th>Одговорно лице во објектот</th><td>${val("fullName")} · ЕМБГ: ${val("embg")} · Адреса: ${val("address")} · Тел: ${val("phone")} · Е-пошта: ${val("email")}</td></tr>
     <tr><td class="num">6.</td><th>Активност / дејност со храна</th><td>Шифра НКД <strong>${val("nkdCode")}</strong> — ${val("activity")}</td></tr>
     <tr><td class="num">7.</td><th>Точна адреса на објектот со храна</th><td>${val("companyAddress")} · Општина ${val("companyMunicipality")}</td></tr>
     <tr><td class="num">8.</td><th>Вид на објект, површина и капацитет</th><td>${val("facilityType")} · Површина: <strong>${val("facilitySizeM2")}</strong> · Капацитет: <strong>${val("facilityCapacity")}</strong></td></tr>
   </table>
-  <div class="ahv-law-note">
-    <strong>Законска обврска (ЗБХ Сл. весник 123/15):</strong> Согласно Член 48 и 49, операторот поднесува барање за регистрација пред отпочнување со промет. Согласно Член 45 и Член 83, операторот воспоставува процедури за добра хигиенска пракса / НАССР принципи и здравствено-хигиенски прегледи за вработените лица.
-  </div>
+  <p class="ahv-declaration">Изјавувам дека објектот од точка 7 на ова барање ги исполнува условите за вршење на активноста/дејноста наведена во точка 6 на ова барање, утврдени со прописите од областа на безбедност на храна.</p>
   <footer class="sig-footer">
-    <div>Место и датум: <strong>${val("companyCity", "Скопје")}, ${e(dateStr)}</strong></div>
+    <div>Место и датум: <strong>${val("companyCity", "Скопје")}, ${e(values.docDate ?? dateStr)}</strong></div>
     <div>М.П. &nbsp;&nbsp;&nbsp; Овластено лице: ________________________</div>
   </footer>
-</article>`;
+</article>`,
+        ];
       }
-      return "";
+      return [];
     })
     .join("\n");
 
@@ -565,49 +727,39 @@ export function buildOfficialDocumentsHtml(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CivicAI — Пакет официјални подготвителни обрасци (${e(entityLabel)})</title>
+<title>CivicAI — Пакет подготвителни обрасци (${e(entityLabel)})</title>
 <style>
   *{box-sizing:border-box}
   body{font-family:"IBM Plex Sans",Arial,sans-serif;background:#f4f1ea;color:#18181b;margin:0;padding:24px;line-height:1.45}
-  .sheet{background:#fffdf9;max-width:210mm;margin:0 auto 28px;padding:16mm 16mm 14mm;border:1px solid #d6d0c4;box-shadow:0 8px 24px rgba(0,0,0,.06);break-after:page}
+  .sheet{background:#fffdf9;max-width:210mm;margin:0 auto 28px;padding:14mm 16mm;border:1px solid #d6d0c4;box-shadow:0 8px 24px rgba(0,0,0,.06);break-after:page}
+  .crm-sheet{padding:10mm 14mm}
   .sheet:last-child{break-after:auto}
-  .draft-banner{font-size:11px;color:#7c2d12;background:#fef3c7;border:1px dashed #d97706;padding:5px 10px;border-radius:6px;margin-bottom:12px}
-  .crm-header{display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #991b1b;padding-bottom:8px;margin-bottom:10px}
+  .draft-banner{font-size:11px;color:#7c2d12;background:#fef3c7;border:1px dashed #d97706;padding:6px 10px;border-radius:6px;margin-bottom:12px}
+  .crm-header{display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #991b1b;padding-bottom:6px;margin-bottom:8px}
   .crm-brand{display:flex;align-items:center;gap:10px}
-  .crm-diamond{width:32px;height:32px;background:#991b1b;color:#fff;transform:rotate(45deg);display:grid;place-items:center;font-weight:700;font-size:11px}
+  .crm-diamond{width:30px;height:30px;background:#991b1b;color:#fff;transform:rotate(45deg);display:grid;place-items:center;font-weight:700;font-size:11px}
   .crm-diamond span{transform:rotate(-45deg)}
-  .crm-org{font-weight:800;font-size:12.5px;letter-spacing:.03em}
-  .crm-url{font-size:10.5px;color:#57534e}
-  .crm-code{font-weight:800;font-size:16px;color:#991b1b;border:2px solid #991b1b;padding:3px 10px;border-radius:6px}
-  .crm-main-title{font-size:13.5px;text-align:center;font-weight:800;margin:8px 0 12px}
-  .crm-box{border:1.5px solid #292524;border-radius:10px;padding:8px 11px;margin-bottom:9px}
-  .crm-sec-title{font-size:11.5px;font-weight:700;color:#991b1b;margin-bottom:6px;text-transform:uppercase}
+  .crm-org{font-weight:800;font-size:12px;letter-spacing:.03em}
+  .crm-url{font-size:10px;color:#57534e}
+  .crm-code{font-weight:800;font-size:15px;color:#991b1b;border:2px solid #991b1b;padding:2px 9px;border-radius:6px}
+  .crm-main-title{font-size:12.5px;text-align:center;font-weight:800;margin:6px 0 9px}
+  .crm-box{border:1.5px solid #292524;border-radius:8px;padding:6px 10px;margin-bottom:7px}
+  .crm-sec-title{font-size:10.5px;font-weight:700;color:#991b1b;margin-bottom:4px;text-transform:uppercase}
   .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-  label{display:block;font-size:10px;color:#57534e;margin-bottom:2px}
-  .cell-val{font-size:12px;font-weight:600;border-bottom:1px solid #a8a29e;padding:2px 4px;min-height:20px}
-  .empty-line{color:#a8a29e;font-weight:400}
-  .row-embg{display:flex;align-items:center;gap:10px;margin:7px 0}
-  .embg-strip{display:inline-grid;grid-template-columns:repeat(13,20px);border:1.5px solid #292524}
-  .embg-cell{height:22px;display:grid;place-items:center;font-family:monospace;font-weight:700;font-size:12px;border-right:1px solid #78716c}
+  label{display:block;font-size:9.5px;color:#57534e;margin-bottom:1px}
+  .cell-val{font-size:11.5px;font-weight:600;border-bottom:1px solid #a8a29e;padding:1px 4px;min-height:18px}
+  .token-val{font-weight:700;border-bottom:1px solid #78716c;padding:0 2px}
+  .empty-line{color:#a8a29e;font-weight:400;border-bottom:1px solid #a8a29e;padding:0 4px}
+  .row-embg{display:flex;align-items:center;gap:10px;margin:5px 0}
+  .embg-strip{display:inline-grid;grid-template-columns:repeat(13,19px);border:1.5px solid #292524;border-radius:3px;overflow:hidden}
+  .embg-cell{height:20px;display:grid;place-items:center;font-family:monospace;font-weight:700;font-size:11.5px;border-right:1px solid #78716c}
   .embg-cell:last-child{border-right:0}
-  .checks-row{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;font-weight:600}
-  .serif-sheet{font-family:"Source Serif 4",Georgia,serif;line-height:1.65}
-  .legal-preamble{font-size:13px;text-align:justify}
-  .decision-heading{text-align:center;font-size:22px;letter-spacing:.28em;margin:16px 0 4px}
-  .decision-sub{text-align:center;font-size:13.5px;text-transform:uppercase;margin:0 0 18px}
-  .article-block{margin-bottom:14px;font-size:13px;text-align:justify}
-  .article-num{text-align:center;font-weight:700;margin-bottom:4px}
-  .article-num.spaced{letter-spacing:.22em}
-  .rdo-header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #262626;padding-bottom:10px;margin-bottom:12px}
-  .rdo-pill{display:inline-block;background:#262626;color:#fff;font-weight:800;font-size:13px;padding:3px 10px;border-radius:4px;margin-bottom:4px}
-  .rdo-ministry{font-size:10.5px;color:#525252}
-  .rdo-agency{font-size:14px;font-weight:800}
-  .rdo-title{font-size:14px;margin:4px 0 0}
-  .stamp-box{border:1.5px solid #262626;padding:8px 12px;font-size:10.5px;text-align:center;min-width:155px;min-height:58px}
-  .rdo-table{width:100%;border-collapse:collapse;font-size:12px}
-  .rdo-table td{border:1px solid #404040;padding:6px 9px}
-  .rdo-lbl{background:#262626;color:#fff;font-weight:700;width:31%}
+  .checks-row{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;font-weight:600}
+  .serif-sheet{font-family:"Source Serif 4",Georgia,serif;line-height:1.58}
+  .legal-heading{text-align:center;font-weight:700;font-size:13.5px;margin:10px 0 6px}
+  .legal-line{font-size:12.5px;margin:0 0 7px;text-align:justify}
+  .stamp-box{border:1.5px solid #2B8A82;padding:6px 10px;font-size:10px;text-align:center;min-width:150px}
   .ddv-header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #2B8A82;padding-bottom:10px;margin-bottom:10px}
   .ddv-agency{font-size:12px;font-weight:800;color:#2B8A82}
   .ddv-title{font-size:14.5px;margin:4px 0}
@@ -629,10 +781,10 @@ export function buildOfficialDocumentsHtml(
   .ahv-table th,.ahv-table td{border:1px solid #3f6212;padding:6px 8px;text-align:left}
   .ahv-table .num{width:28px;text-align:center;font-weight:700;background:#f0fdf4}
   .ahv-table th{width:33%;background:#f7fee7}
-  .ahv-law-note{margin-top:10px;font-size:11px;background:#f0fdf4;border:1px solid #86efac;padding:8px 10px;border-radius:6px}
-  .sig-footer{margin-top:18px;padding-top:10px;display:flex;justify-content:space-between;align-items:flex-end;font-size:12px}
-  @page{size:A4;margin:12mm}
-  @media print{body{background:#fff;padding:0}.sheet{box-shadow:none;border:0;margin:0;padding:4mm;max-width:none}}
+  .ahv-declaration{margin-top:12px;font-size:11.5px;line-height:1.5;text-align:justify}
+  .sig-footer{margin-top:14px;padding-top:8px;display:flex;justify-content:space-between;align-items:flex-end;font-size:11.5px}
+  @page{size:A4;margin:0}
+  @media print{body{background:#fff;padding:0}.sheet{box-shadow:none;border:0;margin:0;padding:14mm 16mm;max-width:none}.crm-sheet{padding:10mm 14mm}}
 </style>
 </head>
 <body>

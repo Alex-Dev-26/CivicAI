@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, Download, Eye, EyeOff, FileText, Printer, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Download, Eye, EyeOff, FileText, Printer, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -7,21 +7,135 @@ import { CITIZEN_FIELDS, LIFE_EVENTS, type LifeEvent, type LifeEventId, type Wal
 import { buildFormsHtml, prepareLifeEventForms, validateWallet, type CitizenWallet, type PreparedForm } from "@/lib/life-event-forms";
 import { EMBG_MASK } from "@/lib/privacy";
 import { BusinessDocumentStudio } from "@/components/BusinessDocumentStudio";
+import { NewbornDocumentStudio } from "@/components/NewbornDocumentStudio";
+import { Chat } from "@/components/Chat";
 
-export function LifeEventSelector({ onSelect }: { onSelect: (id: LifeEventId) => void }) {
+const SITUATION_CHIPS = [
+  "Ја изгубив личната карта",
+  "Ми истекува пасошот",
+  "Сакам возачка дозвола",
+  "Останав без работа",
+];
+
+export function LifeEventSelector({
+  onSelect,
+  onCustomSituation,
+}: {
+  onSelect: (id: LifeEventId) => void;
+  onCustomSituation?: () => void;
+}) {
+  const featuredEvents = LIFE_EVENTS.filter((e) => e.id === "novorodence" || e.id === "nov-biznis");
+
   return (
-    <section className="mt-8 border-t border-border pt-6" aria-labelledby="life-events-title">
-      <h2 id="life-events-title" className="font-serif text-xl font-bold">Животни настани</h2>
-      <div className="mt-4 divide-y divide-border">
-        {LIFE_EVENTS.map((event) => (
-          <Button key={event.id} variant="ghost" onClick={() => onSelect(event.id)} className="h-auto min-h-20 w-full justify-start gap-3 whitespace-normal px-0 py-4 text-left">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-accent/30 text-primary"><event.icon className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1"><span className="block font-semibold">{event.title}</span><span className="mt-1 block text-xs font-normal text-muted-foreground">{event.ordered_steps.length} чекори · {event.ordered_steps.length} барања</span></span>
-            <ArrowRight className="shrink-0 text-primary" />
-          </Button>
+    <section className="mt-12" aria-labelledby="life-events-title">
+      <div className="mb-4 flex items-baseline justify-between gap-2">
+        <h2 id="life-events-title" className="font-serif text-lg font-bold tracking-tight text-foreground">
+          Водени животни настани
+        </h2>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {featuredEvents.map((event) => (
+          <button
+            key={event.id}
+            type="button"
+            onClick={() => onSelect(event.id)}
+            className="group flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-border bg-card p-6 text-left shadow-[0_4px_20px_rgb(15,23,42,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_10px_28px_rgb(15,23,42,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <div>
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <event.icon className="h-6 w-6" />
+              </span>
+              <h3 className="mt-4 font-serif text-lg font-bold text-foreground">{event.title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                {event.id === "novorodence"
+                  ? "Упис, ЕМБГ, здравствено осигурување, педијатар и рокови."
+                  : "Образец ПО, акти по ЗТД, ДДВ-01 и секторски барања."}
+              </p>
+            </div>
+            <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+              Отвори водич <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </button>
         ))}
+
+        <button
+          type="button"
+          onClick={() => (onCustomSituation ? onCustomSituation() : onSelect("licni-dokumenti"))}
+          className="group flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-border bg-card p-6 text-left shadow-[0_4px_20px_rgb(15,23,42,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_10px_28px_rgb(15,23,42,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <div>
+            <span className="grid h-12 w-12 place-items-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <Sparkles className="h-6 w-6" />
+            </span>
+            <h3 className="mt-4 font-serif text-lg font-bold text-foreground">
+              Опиши ја твојата ситуација
+            </h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+              CivicAI ти составува чекори со извори
+            </p>
+          </div>
+          <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+            Опиши ситуација <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+          </span>
+        </button>
       </div>
     </section>
+  );
+}
+
+export function CustomSituationView({
+  onClose,
+  onLifeEvent,
+}: {
+  onClose: () => void;
+  onLifeEvent: (id: LifeEventId) => void;
+}) {
+  const [preset, setPreset] = useState<{ text: string; id: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
+      <Button variant="ghost" onClick={onClose} className="-ml-3 mb-6 rounded-xl">
+        <ArrowLeft className="h-4 w-4" /> Назад кон почетната
+      </Button>
+
+      <div className="text-center">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-accent text-primary">
+          <Sparkles className="h-6 w-6" />
+        </span>
+        <h1 className="mt-4 font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Опиши ја твојата ситуација
+        </h1>
+        <p className="mt-2 text-base text-muted-foreground">
+          CivicAI ти составува чекори со извори
+        </p>
+      </div>
+
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        {SITUATION_CHIPS.map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            disabled={busy}
+            onClick={() => setPreset((prev) => ({ text: chip, id: (prev?.id ?? 0) + 1 }))}
+            className="cursor-pointer rounded-full border border-border bg-card px-4 py-2 text-xs font-medium text-foreground shadow-2xs transition-all hover:border-primary/40 hover:bg-interaction hover:text-primary disabled:opacity-50"
+          >
+            {chip}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-6">
+        <Chat
+          preset={preset}
+          onBusyChange={setBusy}
+          onLifeEvent={onLifeEvent}
+          placeholder="Опишете ја вашата ситуација…"
+          emptyHint="Изберете пример погоре или опишете ја вашата ситуација — CivicAI ќе ви даде чекори, документи и официјални извори."
+          className="h-[58vh]"
+        />
+      </div>
+    </main>
   );
 }
 
@@ -97,7 +211,8 @@ export function LifeEventWorkspace({ event, onClose }: { event: LifeEvent | unde
   return (
     <>
       <BusinessDocumentStudio active={event?.id === "nov-biznis"} onClose={onClose} />
-      {event && event.id !== "nov-biznis" && (
+      <NewbornDocumentStudio active={event?.id === "novorodence"} onClose={onClose} />
+      {event && event.id !== "nov-biznis" && event.id !== "novorodence" && (
     <main className="life-event-workspace mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="workspace-controls">
         <div className="flex flex-wrap items-center justify-between gap-3">

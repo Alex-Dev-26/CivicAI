@@ -48,7 +48,7 @@ export function VerificationBadge({
         className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs text-muted-foreground"
       >
         <Clock className="h-3.5 w-3.5 shrink-0" />
-        <span>Едностепен одговор (втората проверка истече)</span>
+        <span>Одговор без втора проверка, погледнете ги изворите</span>
       </div>
     );
   }

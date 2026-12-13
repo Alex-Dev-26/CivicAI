@@ -12,8 +12,23 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn, crea
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const config = { entityType: "dooel" as const, sector: "bakery-food" as const, includeVat: true };
 describe("Studio editing rules", () => {
-  it.each([ ["po-auth-founder", "po-auth-agent"], ["po-type-dooel", "po-type-doo"], ["rdo-first-reg", "rdo-change"], ["ddv-voluntary", "ddv-mandatory"] ])("selects only one option in %s", (first, second) => {
-    expect(updateDocumentChoice({ [first]: true }, second, true)).toEqual({ [first]: false, [second]: true, ...(first.startsWith("po-type-") ? { "po-type-tp": false, "po-type-ad": false, "po-type-jtd": false, "po-type-kd": false, "po-type-branch": false, "po-type-other": false } : {}) });
+  it.each([ ["po-auth-founder", "po-auth-agent"], ["po-type-dooel", "po-type-doo"], ["po-type-dooel", "po-type-pdoo"], ["ddv-voluntary", "ddv-mandatory"] ])("selects only one option in %s / %s", (first, second) => {
+    expect(updateDocumentChoice({ [first]: true }, second, true)).toEqual({
+      [first]: false,
+      [second]: true,
+      ...(first.startsWith("po-type-")
+        ? {
+            "po-type-tp": false,
+            "po-type-doo": second === "po-type-doo",
+            "po-type-pdoo": second === "po-type-pdoo",
+            "po-type-ad": false,
+            "po-type-jtd": false,
+            "po-type-kd": false,
+            "po-type-branch": false,
+            "po-type-other": false,
+          }
+        : {}),
+    });
   });
   it("fills all 13 digits by paste, advances typing and navigates back without shifting cells", () => {
     const doc = compileRequiredBusinessDocuments(config)[0]!;
@@ -41,9 +56,20 @@ describe("Studio editing rules", () => {
     fireEvent.click(screen.getByRole("radio", { name: "ДОО (2+ содружници)" }));
     expect(screen.getByRole("radio", { name: "ДООЕЛ (1 основач)" })).toHaveAttribute("aria-checked", "false");
     fireEvent.click(screen.getByRole("button", { name: "Следен документ" }));
-    expect(screen.getByRole("button", { name: /Отвори документ 2: Договор \/ Одлука/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /Отвори документ 2: Договор за основање/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("ДОГОВОР ЗА ОСНОВАЊЕ")).toBeVisible();
+    // Next is Text B (Изјава на основач чл. 29 и 32) with 2 pages (one per founder) under 1 thumbnail
+    fireEvent.click(screen.getByRole("button", { name: "Следен документ" }));
+    expect(screen.getByText("Основач 1 од 2")).toBeVisible();
+    expect(screen.getByText("Основач 2 од 2")).toBeVisible();
+    // Switch to ПДОО via Back -> picker table row and verify visible ПДОО placeholder note
     fireEvent.click(screen.getByRole("button", { name: "Назад" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Започнување нов бизнис" })).toBeVisible());
+    fireEvent.click(screen.getByText("ПДОО"));
+    fireEvent.click(screen.getByRole("button", { name: /Компајлирај потребни документи/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Отвори веднаш →" }));
+    fireEvent.click(screen.getByRole("button", { name: "Следен документ" }));
+    expect(screen.getByRole("note")).toHaveTextContent(/Официјалниот текст за ПДОО не е доставен/);
     expect(onClose).not.toHaveBeenCalled();
   });
 });

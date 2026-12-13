@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ImagePlus, Loader2, Mic, Square, Volume2 } from "lucide-react";
+import { ImagePlus, Loader2, Mic, Pause, Play, Square, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { speakMacedonianAI } from "@/lib/civic-ai.functions";
 import {
@@ -178,27 +178,51 @@ export function MultimodalControls({
   );
 }
 
-/** Reads an assistant answer aloud via sidecar TTS, Gemini Macedonian TTS, or browser speech. */
+/** Reads an assistant answer aloud via sidecar TTS, Gemini Macedonian TTS, or browser speech, with pause/resume. */
 export function TtsSpeakButton({ text, disabled }: { text: string; disabled?: boolean }) {
   const speakAI = useServerFn(speakMacedonianAI);
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<"idle" | "playing" | "paused">("idle");
   const [error, setError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const urlRef = useRef<string | null>(null);
+  const usingSpeechRef = useRef(false);
+
+  function cleanupAudio() {
+    audioRef.current?.pause();
+    if (urlRef.current?.startsWith("blob:")) URL.revokeObjectURL(urlRef.current);
+    audioRef.current = null;
+    urlRef.current = null;
+    usingSpeechRef.current = false;
+  }
 
   useEffect(() => {
     return () => {
-      audioRef.current?.pause();
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      cleanupAudio();
+      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     };
   }, []);
 
   useEffect(() => {
-    audioRef.current?.pause();
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    audioRef.current = null; urlRef.current = null;
-    return () => { if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel(); };
+    cleanupAudio();
+    setStatus("idle");
+    return () => {
+      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    };
   }, [text]);
+
+  function attachAudio(src: string) {
+    const audio = new Audio(src);
+    audio.onended = () => setStatus("idle");
+    audio.onerror = () => {
+      setStatus("idle");
+      setError("Не успеа репродукцијата на аудио.");
+    };
+    urlRef.current = src;
+    audioRef.current = audio;
+    usingSpeechRef.current = false;
+    return audio;
+  }
 
   function browserSpeech() {
     if (typeof speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") return false;
@@ -219,26 +243,73 @@ export function TtsSpeakButton({ text, disabled }: { text: string; disabled?: bo
     } else {
       utterance.lang = "mk-MK";
     }
-    utterance.onerror = () => setError("Не успеа читањето во прелистувачот.");
+    utterance.onend = () => {
+      usingSpeechRef.current = false;
+      setStatus("idle");
+    };
+    utterance.onerror = () => {
+      usingSpeechRef.current = false;
+      setStatus("idle");
+      setError("Не успеа читањето во прелистувачот.");
+    };
+    usingSpeechRef.current = true;
+    setStatus("playing");
     speechSynthesis.speak(utterance);
     return true;
   }
 
-  async function speak() {
+  async function toggleSpeak() {
     if (busy) return;
     setError(null);
-    if (audioRef.current && urlRef.current) {
-      await audioRef.current.play().catch(() => setError("Не успеа репродукцијата на аудио."));
+
+    if (status === "playing") {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      } else if (usingSpeechRef.current && typeof speechSynthesis !== "undefined") {
+        speechSynthesis.pause?.();
+      }
+      setStatus("paused");
       return;
     }
+
+    if (status === "paused") {
+      if (audioRef.current) {
+        try {
+          await audioRef.current.play();
+          setStatus("playing");
+        } catch {
+          setStatus("idle");
+          setError("Не успеа репродукцијата на аудио.");
+        }
+        return;
+      }
+      if (usingSpeechRef.current && typeof speechSynthesis !== "undefined") {
+        speechSynthesis.resume?.();
+        setStatus("playing");
+        return;
+      }
+    }
+
+    if (audioRef.current && urlRef.current) {
+      try {
+        audioRef.current.currentTime = 0;
+        await audioRef.current.play();
+        setStatus("playing");
+      } catch {
+        setStatus("idle");
+        setError("Не успеа репродукцијата на аудио.");
+      }
+      return;
+    }
+
     setBusy(true);
     try {
       const health = await checkMultimodalHealth();
       if (health && health.mode !== "local" && health.capabilities.includes("tts")) {
         const blob = await synthesizeSpeech(text.slice(0, 2000));
-        urlRef.current = URL.createObjectURL(blob);
-        audioRef.current = new Audio(urlRef.current);
-        await audioRef.current.play();
+        const audio = attachAudio(URL.createObjectURL(blob));
+        await audio.play();
+        setStatus("playing");
         return;
       }
       if (typeof speechSynthesis !== "undefined") {
@@ -246,15 +317,26 @@ export function TtsSpeakButton({ text, disabled }: { text: string; disabled?: bo
         if (hasMk && browserSpeech()) return;
       }
       const res = await speakAI({ data: { text: text.slice(0, 2000) } });
-      urlRef.current = res.audioDataUrl;
-      audioRef.current = new Audio(res.audioDataUrl);
-      await audioRef.current.play();
+      const audio = attachAudio(res.audioDataUrl);
+      await audio.play();
+      setStatus("playing");
     } catch {
-      if (!browserSpeech()) setError("TTS не е достапен.");
+      if (!browserSpeech()) {
+        setStatus("idle");
+        setError("TTS не е достапен.");
+      }
     } finally {
       setBusy(false);
     }
   }
+
+  const label = busy
+    ? "Се вчитува глас…"
+    : status === "playing"
+      ? "Паузирај читање"
+      : status === "paused"
+        ? "Продолжи читање"
+        : "Прочитај наглас";
 
   return (
     <span className="inline-flex items-center gap-2">
@@ -264,11 +346,19 @@ export function TtsSpeakButton({ text, disabled }: { text: string; disabled?: bo
         size="icon"
         className="h-8 w-8 shrink-0"
         disabled={disabled || busy || !text.trim()}
-        onClick={() => void speak()}
-        aria-label="Прочитај наглас"
-        title="Прочитај наглас"
+        onClick={() => void toggleSpeak()}
+        aria-label={label}
+        title={label}
       >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Volume2 className="h-4 w-4" />}
+        {busy ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : status === "playing" ? (
+          <Pause className="h-4 w-4" />
+        ) : status === "paused" ? (
+          <Play className="h-4 w-4" />
+        ) : (
+          <Volume2 className="h-4 w-4" />
+        )}
       </Button>
       {error && (
         <span role="alert" className="text-xs text-destructive">

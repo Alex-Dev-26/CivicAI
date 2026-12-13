@@ -16,6 +16,11 @@ import {
 } from "@/components/ui/dialog";
 import { TOPICS, TOPIC_BATCHES, type Topic } from "@/lib/topics";
 
+// Macedonian uses the singular after numbers ending in 1, except 11.
+function questionCount(count: number) {
+  return `${count} ${count % 10 === 1 && count % 100 !== 11 ? "прашање" : "прашања"}`;
+}
+
 export function Topics({
   onQuestion,
   busy = false,
@@ -53,39 +58,40 @@ export function Topics({
   return (
     <div className="mt-10 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-serif text-xl font-bold">Популарни теми</h2>
+        <h2 className="font-serif text-base font-semibold tracking-tight text-foreground">Популарни теми</h2>
         <Button
           variant="link"
-          className="px-0"
+          size="sm"
+          className="px-0 text-xs font-medium"
           onClick={() => {
             setSelected(null);
             setOpen(true);
           }}
         >
-          Види ги сите <ArrowRight />
+          Види ги сите <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       </div>
       <Carousel
         setApi={setApi}
         opts={{ loop: true, align: "start" }}
-        className="mt-4"
+        className="mt-3"
         aria-label="Популарни теми"
       >
         <CarouselContent className="cursor-grab active:cursor-grabbing">
           {TOPIC_BATCHES.map((topics, index) => (
             <CarouselItem key={index} aria-label={`Група ${index + 1} од ${TOPIC_BATCHES.length}`}>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 px-0.5 py-2 sm:grid-cols-4">
                 {topics.map((topic) => (
                   <Button
                     key={topic.id}
                     variant="outline"
                     onClick={() => showTopic(topic)}
-                    className="h-auto min-h-28 min-w-0 flex-col items-start justify-start gap-2 whitespace-normal rounded-lg border border-[#f0e4ce] border-l-4 border-l-gold bg-cream p-4 text-left shadow-[0_1px_2px_rgba(80,50,0,0.06)] hover:border-gold hover:bg-white"
+                    className="h-auto min-h-24 min-w-0 flex-col items-start justify-start gap-1.5 whitespace-normal rounded-2xl border-border/80 bg-card p-3.5 text-left shadow-[0_2px_10px_rgb(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/35 hover:bg-interaction hover:shadow-sm"
                   >
-                    <topic.icon className="text-primary" />
-                    <span className="break-words font-semibold">{topic.name}</span>
-                    <span className="text-xs font-normal text-muted-foreground">
-                      {topic.questions.length} прашања
+                    <topic.icon className="h-4 w-4 text-primary" />
+                    <span className="break-words text-xs font-semibold text-foreground">{topic.name}</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">
+                      {questionCount(topic.questions.length)}
                     </span>
                   </Button>
                 ))}
@@ -173,13 +179,13 @@ export function Topics({
                     key={topic.id}
                     variant="outline"
                     onClick={() => setSelected(topic)}
-                    className="h-auto min-h-28 min-w-0 justify-start gap-3 whitespace-normal rounded-lg border border-[#f0e4ce] border-l-4 border-l-gold bg-cream p-4 text-left shadow-[0_1px_2px_rgba(80,50,0,0.06)] hover:border-gold hover:bg-white"
+                    className="h-auto min-h-28 min-w-0 justify-start gap-3 whitespace-normal rounded-lg p-4 text-left shadow-none"
                   >
                     <topic.icon className="shrink-0 text-primary" />
                     <span className="flex-1">
                       <span className="block">{topic.name}</span>
                       <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                        {topic.questions.length} прашања
+                        {questionCount(topic.questions.length)}
                       </span>
                     </span>
                     <ChevronRight className="shrink-0 text-muted-foreground" />

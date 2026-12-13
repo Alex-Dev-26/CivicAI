@@ -47,14 +47,22 @@ type Message =
     }
   | { role: "error"; text: string };
 
+const CHAT_TIMEOUT_MS = 40_000;
+
 export function Chat({
   preset,
   onBusyChange,
   onLifeEvent,
+  placeholder,
+  emptyHint,
+  className,
 }: {
   preset: { text: string; id: number } | null;
   onBusyChange?: (busy: boolean) => void;
   onLifeEvent?: (id: LifeEventId) => void;
+  placeholder?: string;
+  emptyHint?: string;
+  className?: string;
 }) {
   const ask = useServerFn(askCivicAI);
   const askImage = useServerFn(askCivicImageAI);
@@ -165,7 +173,17 @@ export function Chat({
     if (inputRef.current) inputRef.current.style.height = "auto";
     setLoading(true);
     try {
-      const answer = await ask({ data: { question, history } });
+      // Safety net for a stalled connection: never leave the spinner running.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const answer = await Promise.race([
+        ask({ data: { question, history } }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("Одговорот трае предолго. Обидете се повторно.")),
+            CHAT_TIMEOUT_MS,
+          );
+        }),
+      ]).finally(() => clearTimeout(timer));
       setProfileUpdates(answer.profile_updates ?? []);
       setMessages((prev) => [...prev, { role: "assistant", answer }]);
     } catch (err) {
@@ -214,11 +232,7 @@ export function Chat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset?.id]);
 
-  // The chat now sits below the landing hero, so only follow new activity:
-  // scroll when a message exists or a request is running, never on mount
-  // (an empty chat would otherwise pull the page away from the headline).
   useEffect(() => {
-    if (messages.length === 0 && !loading) return;
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages, loading]);
 
@@ -250,11 +264,11 @@ export function Chat({
           void attachImageFile(file);
         }
       }}
-      className="relative flex h-[70vh] min-h-[460px] min-w-0 flex-col rounded-2xl border border-border bg-card shadow-[0_10px_40px_rgba(80,40,0,0.08)]"
+      className={`relative flex h-[54vh] min-h-[380px] max-h-[680px] min-w-0 flex-col rounded-2xl border border-border bg-card shadow-[0_8px_30px_rgb(15,23,42,0.06)] transition-shadow ${className ?? ""}`}
     >
       {/* Full-Chat Drop Overlay */}
       {draggingFile && (
-        <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-background/90 backdrop-blur-xs">
+        <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary bg-background/90 backdrop-blur-xs">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">
             <ImagePlus className="h-6 w-6" />
           </span>
@@ -263,14 +277,14 @@ export function Chat({
         </div>
       )}
 
-      <div className="rounded-t-2xl border-b border-border bg-cream/70 px-5 py-3.5">
-        <h2 className="font-serif text-lg font-bold">Разговор со CivicAI</h2>
+      <div className="border-b border-border/80 px-5 py-3.5">
+        <h2 className="font-serif text-base font-semibold tracking-tight text-foreground">Разговор со CivicAI</h2>
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto p-5">
         {messages.length === 0 && (
-          <p className="text-muted-foreground">
-            Напишете прашање на македонски, на пример: „Кои документи ми требаат за лична карта?“
+          <p className="text-sm text-muted-foreground">
+            {emptyHint ?? "Напишете прашање на македонски, на пример: „Кои документи ми требаат за лична карта?“"}
           </p>
         )}
         {messages.map((m, i) =>
@@ -433,6 +447,7 @@ export function Chat({
         />
         <Textarea
           ref={inputRef}
+          autoFocus
           value={input}
           onChange={(e) => {
             setInput(e.target.value);
@@ -455,15 +470,17 @@ export function Chat({
             }
           }}
           placeholder={
-            pendingImage ? "Прашајте за сликата или Испрати…" : "Вашето прашање…"
+            pendingImage
+              ? "Прашајте за сликата или Испрати…"
+              : (placeholder ?? "Поставете прашање за државни услуги…")
           }
-          className="min-h-[48px] max-h-[180px] resize-none overflow-y-auto rounded-2xl bg-background"
+          className="min-h-[48px] max-h-[180px] resize-none overflow-y-auto bg-background"
           rows={1}
         />
         <Button
           type="submit"
           size="icon"
-          className="h-12 w-12 shrink-0 rounded-full"
+          className="h-12 w-12 shrink-0"
           disabled={loading || (!input.trim() && !pendingImage)}
           aria-label="Испрати"
         >
